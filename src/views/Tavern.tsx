@@ -358,8 +358,6 @@ export function Tavern() {
 
         if (sum !== 0) {
           push('success', '短信效果', `${c.name} · 羁绊 ${sum > 0 ? '+' : ''}${sum}${bondNote(sum) ? ` · ${bondNote(sum)}` : ''}`, false)
-        } else if (flags.length > 0) {
-          push('info', '短信效果', `${c.name} · 变量更新：${flags.map(([k]) => k).join('、')}`, false)
         }
         if (invited) {
           /* 这一条**不把人从短信里拽走**：对面刚说完话，主人正看着那一句，
@@ -532,7 +530,6 @@ ${preset.post}` : '')
 
         const fxParts: string[] = []
         if (bondFx.length) fxParts.push(bondFx.map((b) => `${b.name} ${b.delta > 0 ? '+' : ''}${b.delta}`).join(' · '))
-        if (flags.length) fxParts.push(`变量更新：${flags.map(([k]) => k).join('、')}`)
         if (newTasks.length) fxParts.push(`托付 ${newTasks.length} 件`)
         if (fxParts.length) push('info', `群聊 · ${g.name}`, fxParts.join(' · '), false)
       } catch (e) {

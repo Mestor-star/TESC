@@ -433,7 +433,6 @@ export function DateLane({ rvId, onPick }: DateLaneProps = {}) {
         const fxParts: string[] = []
         const sum = fx.bonds.reduce((n, b) => n + b.delta, 0)
         if (sum !== 0) fxParts.push(`羁绊 ${sum > 0 ? '+' : ''}${sum}${bondNote(sum) ? ` · ${bondNote(sum)}` : ''}`)
-        if (fx.flags.length) fxParts.push(`变量更新：${fx.flags.map(([k]) => k).join('、')}`)
         if (fx.met.length) fxParts.push(`遇见 ${fx.met.length} 位`)
         if (fx.ends.length) fxParts.push(`图鉴 ${fx.ends.length} 条`)
         if (newTasks.length) fxParts.push(`托付 ${newTasks.length} 件`)

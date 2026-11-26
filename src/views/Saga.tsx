@@ -7,7 +7,7 @@ import { Linkified } from '../components/Linkified'
 import { Portrait } from '../components/Portrait'
 import { FoldHead, useFolds } from '../components/Fold'
 import { TIMELINE, CHAR_ORDER, VOLUME_META } from '../data/timeline'
-import { rosterRowOf, rosterRowsFor } from '../lib/cast'
+import { rosterRowsFor } from '../lib/cast'
 import { personOf } from '../data/castmeta'
 import { clock } from '../lib/format'
 import { inkOf } from '../lib/hue'
@@ -556,51 +556,8 @@ export function Saga() {
             ) : null}
           </div>
 
-          {/* ============ 侧栏：变量只读 ============ */}
+          {/* ============ 侧栏：观测记录 ============ */}
           <aside className={css.side}>
-            <section className={css.widget}>
-              <div className={css.widgetHead}>
-                当前羁绊 · 实时变量
-                <span className={css.widgetTag}>BOND · {focusEv ? focusEv.phase : '卷未定'}</span>
-              </div>
-              <div className={css.widgetBody}>
-                {CHAR_ORDER.map((id) => {
-                  const c = rosterRowOf(id)
-                  if (!c) return null
-                  const met = isMet(id)
-                  const v = bondNow(id)
-                  const off = offsetOf(id)
-                  return (
-                    <div key={id} className={css.bondRow} style={{ opacity: met ? 1 : 0.45 }}>
-                      <span className={css.nm} style={{ color: met ? inkOf(c.hue) : 'var(--ink-faint)' }}>
-                        {met ? c.name : '？？？'}
-                      </span>
-                      {met ? (
-                        <>
-                          <div className="meter" style={{ height: 4 }}>
-                            <div className="meter__fill" style={{ width: `${v}%`, background: 'var(--ink-faint)' }} />
-                          </div>
-                          <span className={css.val} style={{ color: inkOf(c.hue) }}>
-                            {v}
-                            {off !== 0 ? (
-                              <i className={css.miniOff} style={{ color: off > 0 ? 'var(--jade)' : 'var(--red)' }}>{off > 0 ? `+${off}` : off}</i>
-                            ) : null}
-                          </span>
-                        </>
-                      ) : (
-                        <span className={css.val} style={{ color: 'var(--ink-faint)' }}>未遇见</span>
-                      )}
-                    </div>
-                  )
-                })}
-                <div className={css.noteLine}>
-                  好感起步为「初见」（陌生≈20，按性格浮动），此后**只由言万心叶的行为累积**——
-                  推演中的抉择、回执与短信往来，说错话会往下掉。读过哪一段、走到哪一天都不涨。
-                  少数事件另有门槛（关系先到某个数才进得去）与锁定（那件事之后关系再也回不去，固定满值）。
-                </div>
-              </div>
-            </section>
-
             <section className={css.widget}>
               <div className={css.widgetHead}>观测记录 · 只读</div>
               <div className={css.widgetBody}>

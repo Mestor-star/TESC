@@ -21,7 +21,6 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { PvScreen } from './components/PvScreen'
 import { Portrait, useCharImg } from './components/Portrait'
 import { Glyph } from './components/Glyph'
-import { VariablePanel } from './components/VariablePanel'
 import { SaveDialog } from './components/SaveDialog'
 import { Guide } from './components/Guide'
 
@@ -98,7 +97,6 @@ const Dashboard = view('Dashboard', () => import('./views/Dashboard'))
 const Plot = view('Plot', () => import('./views/Plot'))
 const MapView = view('Map', () => import('./views/Map'))
 const Saga = view('Saga', () => import('./views/Saga'))
-const Memory = view('Memory', () => import('./views/Memory'))
 const Lore = view('Lore', () => import('./views/Lore'))
 const Arms = view('Arms', () => import('./views/Arms'))
 const Research = view('Research', () => import('./views/Research'))
@@ -118,7 +116,7 @@ function ViewLoading() {
   return <div className={css.viewLoading} data-view-loading>正在接通模块…</div>
 }
 
-/* 左栏只放「世界」这一侧：终端 / 地图 / 日志 / 记忆库 / 图鉴 / 任务简报。
+/* 左栏只放「世界」这一侧：终端 / 地图 / 日志 / 图鉴 / 任务简报。
    出击、研究、角色、任务、短信不在这条轨道上 —— 它们在终端主页右栏（见 Dashboard），
    从主页过去。设置与存读档收在轨道底部（悬停展开之后才露字）。 */
 type NavSection = {
@@ -138,7 +136,6 @@ const NAV: NavSection[] = [
   { key: 'dashboard', en: 'TERMINAL', cn: '终端', icon: <Glyph name="terminal" />, views: ['dashboard'] },
   { key: 'map', en: 'FIELD / MAP', cn: '地图', icon: <Glyph name="map" />, views: ['map'] },
   { key: 'saga', en: 'RECORD', cn: '日志', icon: <Glyph name="log" />, views: ['saga'] },
-  { key: 'memory', en: 'MEMORY', cn: '记忆库', icon: <Glyph name="memory" />, views: ['memory'] },
   { key: 'codex', en: 'ARCHIVE DATA', cn: '图鉴', icon: <Glyph name="archive" />, views: ['arms', 'codex', 'lore'] },
   { key: 'missions', en: 'MISSIONS', cn: '任务简报', icon: <Glyph name="mission" />, views: ['missions'], tab: 'done' },
 ]
@@ -155,7 +152,6 @@ const TITLE: Record<ViewId, { en: string; cn: string }> = {
   plot: { en: 'PLOT / STORY', cn: '剧情推进' },
   map: { en: 'FIELD / SURVEY MAP', cn: '地图' },
   saga: { en: 'RECORD / WHISPERER LOG', cn: '日志' },
-  memory: { en: 'MEMORY / SITUATIONAL', cn: '记忆库' },
   lore: { en: 'DATA / THINK TANK', cn: '智库' },
   arms: { en: 'DATA / ARMORY', cn: '武装图鉴' },
   research: { en: 'RESEARCH / LAB', cn: '研究' },
@@ -201,7 +197,7 @@ function ToastHost() {
 }
 
 function NavRail() {
-  const { view, navigate, unlocked, operatorName, operatorTitle, setOperatorName, resetWorld, setVarsOpen, setSlotsOpen } = useTerminal()
+  const { view, navigate, unlocked, operatorName, operatorTitle, setOperatorName, resetWorld, setSlotsOpen } = useTerminal()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(operatorName)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -340,16 +336,6 @@ function NavRail() {
         >
           <Glyph name="settings" size={14} />
           <span className={css.btnLabel}>终端设置</span>
-        </button>
-        <button
-          className={`btn btn--ghost ${css.footBtn}`}
-          data-guide="vars"
-          onClick={() => setVarsOpen(true)}
-          title="查看 / 编辑命名变量（AI 推演亦读写同一份）"
-          aria-label="查看 / 编辑变量"
-        >
-          <Glyph name="tune" size={14} />
-          <span className={css.btnLabel}>查看 / 编辑变量</span>
         </button>
         <button
           data-guide="reset"
@@ -534,7 +520,6 @@ function Stage() {
       case 'plot': return <Plot />
       case 'map': return <MapView />
       case 'saga': return <Saga />
-      case 'memory': return <Memory />
       case 'lore': return <Lore />
       case 'arms': return <Arms />
       case 'research': return <Research />
@@ -564,7 +549,7 @@ function Stage() {
 }
 
 function Shell() {
-  const { view, push, varsOpen, slotsOpen } = useTerminal()
+  const { view, push, slotsOpen } = useTerminal()
   const booted = useRef(false)
 
   /* 主动来信：挂在常驻的 Shell 上 —— 观测者不在电话页也照常收到。
@@ -600,7 +585,6 @@ function Shell() {
       </div>
       <ToastHost />
       <Guide />
-      {varsOpen ? <VariablePanel /> : null}
       {slotsOpen ? <SaveDialog /> : null}
     </div>
   )

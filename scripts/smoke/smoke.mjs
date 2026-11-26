@@ -231,7 +231,7 @@ async function boot() {
   await poll(`!!document.querySelector('[data-boot-seq]')`, 20000, '接入序列 mount after ' + pick.kind)
   await poll(`!!document.querySelector('.app--stage')`, 30000, 'shell mount after ' + pick.kind)
 }
-/* 2026-11 外壳重构之后，左栏只剩六格：出击/研究/角色/任务/短信 在终端主页右栏，
+/* 2026-11 外壳重构之后，左栏只剩五格：出击/研究/角色/任务/短信 在终端主页右栏，
    图鉴三册（武装 / 终末 / 智库）收在同一个入口的页签里。goto 仍按旧文案调用 ——
    这里把文案翻成**把手选择器**，上面几十处调用一个字都不用改。 */
 const NAV_GO = {
@@ -240,8 +240,6 @@ const NAV_GO = {
   '地图': '[data-guide="nav-map"]',
   '低语者日志': '[data-guide="nav-saga"]',
   '日志': '[data-guide="nav-saga"]',
-  '情景记忆库': '[data-guide="nav-memory"]',
-  '记忆库': '[data-guide="nav-memory"]',
   '终端设置': '[data-guide="nav-settings"]',
 }
 /* 左栏「任务简报」按设计只放已完成记录；冒烟要的是能接单的那块板子，
@@ -848,9 +846,6 @@ try {
   await poll(`(${wState}).fl.manual_ok===true`, 40000, 'C flag manual_ok')
   st = await state()
   ok('C7 手动补发后 flag 落地', st.fl.manual_ok === true, JSON.stringify(st.fl))
-  // 变量自动更新 toast（主角行为 → 回执 flag → 行内提示上屏）
-  await poll(`document.body.innerText.includes('变量已自动更新') && document.body.innerText.includes('manual_ok = true')`, 12000, 'C var toast')
-  ok('C7b 变量自动更新 toast（manual_ok = true）', true)
   // 短信：自动选中 hikari → 发一条 → bond +10 被 clamp 到 +3
   await goto('短信')
   await poll(`document.body.innerText.includes('角色短信')`, 20000, 'C sms view')
@@ -1530,36 +1525,6 @@ try {
   await poll(`!document.querySelector('[data-archive-dialog]')`, 8000, 'G dialog esc close')
   ok('G10 弹窗 ESC 关闭', true)
 
-  /* ============ Phase H：P4 变量系统 —— 面板 / 新增 / 持久 / 删除 / 关闭 ============ */
-  console.log('\n[Phase H] P4 变量系统：面板开启 / 新增变量 / 持久 / 删除')
-  await poll(`!!document.querySelector('button') && [...document.querySelectorAll('button')].some(b=>b.textContent.includes('编辑变量'))`, 15000, 'H var btn')
-  await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent&&x.textContent.includes('编辑变量'));if(!b)return false;b.click();return true})()`)
-  await poll(`!!document.querySelector('[data-vars-panel]')`, 10000, 'H panel open')
-  const hp = await ev(`(()=>{const p=document.querySelector('[data-vars-panel]');const t=p?p.innerText:'';return {hasA:t.includes('命名变量'),hasB:t.includes('终端派生')}})()`)
-  ok('H1 变量面板开启（命名变量 + 终端派生两分区）', hp.hasA === true && hp.hasB === true, JSON.stringify(hp))
-  const sysProbe = await ev(`(()=>{const p=document.querySelector('[data-vars-panel]');return {op:!!p.querySelector('[data-var-sys="operatorName"]'),bond:p.querySelectorAll('[data-var-sys^="bond:"]').length,met:!!p.querySelector('[data-var-sys="met"]'),cur:!!p.querySelector('[data-var-sys="cur"]')}})()`)
-  ok('H2 系统派生列示 operatorName/25×bond/met/cur', sysProbe.op === true && sysProbe.bond === 25 && sysProbe.met === true && sysProbe.cur === true, JSON.stringify(sysProbe))
-  await ev(`(()=>{const b=[...document.querySelectorAll('[data-vars-panel] button')].find(x=>x.textContent&&x.textContent.includes('新增变量'));if(!b)return false;b.click();return true})()`)
-  await poll(`!!document.querySelector('[data-vars-panel] input[aria-label="新变量名"]')`, 8000, 'H add row')
-  const fillAdd = await ev(`(()=>{const p=document.querySelector('[data-vars-panel]');const set=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;const k=p.querySelector('input[aria-label="新变量名"]');const v=p.querySelector('input[aria-label="变量值"]');if(!k||!v)return false;set.call(k,'smoke_var');k.dispatchEvent(new Event('input',{bubbles:true}));set.call(v,'七');v.dispatchEvent(new Event('input',{bubbles:true}));return true})()`)
-  ok('H3 变量新增表单填入', fillAdd === true, '')
-  await ev(`(()=>{const b=[...document.querySelectorAll('[data-vars-panel] button')].find(x=>x.textContent&&x.textContent.trim()==='添加');if(!b)return false;b.click();return true})()`)
-  await poll(`!!document.querySelector('[data-var-row="smoke_var"]')`, 10000, 'H row added')
-  const rowProbe = await ev(`(()=>{const r=document.querySelector('[data-var-row="smoke_var"]');return r?r.innerText.includes('七'):false})()`)
-  ok('H4 新增变量上屏（键 smoke_var / 值 七）', rowProbe === true, '')
-  await poll(`(()=>{try{const o=JSON.parse(localStorage.getItem('zts-terminal:v3')||'{}');return (o.world&&o.world.flags&&o.world.flags.smoke_var)==='七'}catch(e){return false}})()`, 10000, 'H persist')
-  ok('H5 变量随世界状态持久（world.flags.smoke_var）', true)
-  await ev(`(()=>{const b=document.querySelector('[data-var-row="smoke_var"] button[aria-label="删除 smoke_var"]');if(!b)return false;b.click();return true})()`)
-  await poll(`(()=>{const r=document.querySelector('[data-var-row="smoke_var"]');return !!r && r.innerText.includes('确认')})()`, 8000, 'H del confirm')
-  await ev(`(()=>{const b=[...document.querySelectorAll('[data-var-row="smoke_var"] button')].find(x=>x.textContent&&x.textContent.trim()==='确认');if(!b)return false;b.click();return true})()`)
-  await poll(`!document.querySelector('[data-var-row="smoke_var"]')`, 10000, 'H row removed')
-  ok('H6 删除走行内二次确认并移除', true)
-  await poll(`(()=>{try{const o=JSON.parse(localStorage.getItem('zts-terminal:v3')||'{}');return !(o.world&&o.world.flags&&('smoke_var' in o.world.flags))}catch(e){return false}})()`, 8000, 'H gone persist')
-  ok('H7 删除后持久状态同步消失', true)
-  await ev(`(()=>{const b=[...document.querySelectorAll('[data-vars-panel] button')].find(x=>x.getAttribute('aria-label')==='关闭变量面板');if(!b)return false;b.click();return true})()`)
-  await poll(`!document.querySelector('[data-vars-panel]')`, 8000, 'H panel close')
-  ok('H8 变量面板可关闭', true)
-
   /* ============ Phase I：P6 气泡版式 + 关键词跳转（图鉴子系统已解锁） ============ */
   console.log('\n[Phase I] P6 台词气泡 + 关键词跳转：解锁后 点正文图鉴名 → 图鉴页展开对应条目')
   // 冒烟本地放行图鉴子系统（不动剧情本体）：仅用于验证「可点词 → requestCodex」闭环
@@ -1803,136 +1768,6 @@ try {
   ok('K5 读毕揭示事件 → 双武装点亮为实卡（灰卡移除）', kAfter.noap === true && kAfter.sess === true && kAfter.stillLocked === false, JSON.stringify(kAfter))
   ok('K6 点亮后显示本体（noapusa / a Session.）', kAfter.name === true, 'name=' + kAfter.name)
   ok('K7 点亮后计数随之上调（实卡数增加）', kAfter.lit > kBefore.lit, 'lit ' + kBefore.lit + ' → ' + kAfter.lit)
-
-  /* ============ Phase K2：情景记忆库（七栏 · 只重排既有的账 · 不剧透） ============
-     播一份「走过一段、应下一件托付、走了一条原著没有的路」的账，看记忆库排出来的是什么。
-     验的是三件事：七栏都在、栏上的数与栏里的行对得上、没走到的段落一个字都不给。 */
-  console.log('\n[Phase K2] 情景记忆库：七栏齐 · 计数与行数一致 · 未观测只留位置')
-  const k2Seed = await ev(`(()=>{
-    localStorage.setItem('zts-terminal:v3',JSON.stringify({
-      unlocked:true,epDone:{'v1-1':true},cur:'v1-1',operatorName:'记忆观察员',focusId:'gcn',
-      world:{offset:{luna:14,hikari:-4},locked:{},flags:{},met:{luna:true,hikari:true},
-        ends:{'soul-reservoir':true},own:[],
-        /* v1-1 收束时走了原著没有的那条路 —— 分歧是**落在记录上的**（diverged），
-           所以这一条带着标记入档；伏笔那一栏只留还悬着的东西。 */
-        records:[{eventId:'v1-1',mode:'online',digest:'他把那句话说了回来 —— 原著里不是这一条。',ts:1,diverged:true}]}}));
-    localStorage.setItem('zts-sms-tasks:v1',JSON.stringify([
-      {id:'k2t1',title:'替她把这句带回去',detail:'她还等着回话',ts:1,done:false},
-      {id:'k2t2',title:'已经做完的事',ts:2,done:true}]));
-    localStorage.setItem('zts-plot:v1',JSON.stringify({}));
-    localStorage.setItem('zts-tavern:v1',JSON.stringify({}));
-    return true})()`)
-  ok('K2-0 播种：走过 v1-1（走的是非原著那条路）· 应下一件托付', k2Seed === true, 'seed=' + k2Seed)
-  await reloadFresh()
-  await boot()
-  await goto('情景记忆库')
-  await poll(`!!document.querySelector('[data-mem]') && document.querySelectorAll('[data-mem-section]').length===7`, 20000, 'K2 mem mounted')
-  /* 七栏默认都折着（这一页是长账本：先给目录与栏头，要看哪一栏再摊开）。
-     折是 display:none，innerText 取不到 —— 所以这里先验折态，再「全部展开」，
-     底下那一段读数照旧在摊开之后取。 */
-  const k2f = await ev(`(()=>{const vis=el=>{if(!el)return null;const s=getComputedStyle(el);
-      return s.display!=='none'&&el.getBoundingClientRect().height>0};
-    const rows=['人物关系','事迹','伏笔','见闻','心迹','技能','大事记'].map(k=>{
-      const h=document.querySelector('[data-fold-head="'+k+'"]');
-      return {k,open:h?h.getAttribute('aria-expanded'):null,body:vis(h?h.nextElementSibling:null)}});
-    return {rows,hasAll:!!document.querySelector('[data-fold-expand-all]'),
-      hasCollapse:!!document.querySelector('[data-fold-collapse-all]')}})()`)
-  ok('K2-F1 七栏默认都折着（先给栏头与条数 · 顶上有全部展开/全部收起）',
-    k2f.rows.length === 7 && k2f.hasAll === true && k2f.hasCollapse === true
-    && k2f.rows.every(r=>r.open === 'false' && r.body === false), JSON.stringify(k2f.rows))
-  await ev(`(()=>{const b=document.querySelector('[data-fold-expand-all]');if(b)b.click();return true})()`)
-  await poll(`[...document.querySelectorAll('[data-fold-head]')].length===7 && [...document.querySelectorAll('[data-fold-head]')].every(h=>h.getAttribute('aria-expanded')==='true')`, 8000, 'K2 all expanded')
-  // 点栏头只收自己那一栏；收起来的那一栏，账还在 DOM 里（条数与出处都还数得出来）
-  await ev(`(()=>{const h=document.querySelector('[data-fold-head="技能"]');if(h)h.click();return true})()`)
-  await poll(`document.querySelector('[data-fold-head="技能"]').getAttribute('aria-expanded')==='false'`, 6000, 'K2 skill collapsed')
-  const k2t = await ev(`(()=>{const vis=el=>{if(!el)return null;const s=getComputedStyle(el);
-      return s.display!=='none'&&el.getBoundingClientRect().height>0};
-    return {self:vis(document.querySelector('[data-fold-head="技能"]').nextElementSibling),
-      other:vis(document.querySelector('[data-fold-head="事迹"]').nextElementSibling),
-      n:document.querySelectorAll('[data-mem-skill]').length}})()`)
-  ok('K2-F2 点栏头只收自己那一栏（其余的照旧 · 收起来的那一栏账仍在 DOM 里）',
-    k2t.self === false && k2t.other === true && k2t.n > 0, JSON.stringify(k2t))
-  await ev(`(()=>{const h=document.querySelector('[data-fold-head="技能"]');if(h)h.click();return true})()`)
-  await poll(`document.querySelector('[data-fold-head="技能"]').getAttribute('aria-expanded')==='true'`, 6000, 'K2 skill reopened')
-  const k2m = await ev(`(()=>{
-    const secs=[...document.querySelectorAll('[data-mem-section]')];
-    const bodyOf=s=>document.querySelector('[data-mem-section="'+s+'"] .panel__body')||document.querySelector('[data-mem-section="'+s+'"]');
-    const counts={},rows={};
-    for(const s of ['人物关系','事迹','伏笔','见闻','心迹','技能','大事记']){
-      const el=document.querySelector('[data-mem-count="'+s+'"]');
-      counts[s]=el?Number(el.textContent.trim()):null;
-      const b=bodyOf(s);
-      rows[s]=b?b.querySelectorAll('[data-mem-rel],[data-mem-deed],[data-mem-thread],[data-mem-sight],[data-mem-mind],[data-mem-skill],[data-mem-chron]').length:null;
-      if(s==='技能'&&b)rows[s]=b.querySelectorAll('[data-mem-skill]').length;
-    }
-    const idx=[...document.querySelectorAll('[data-mem-jump]')].map(b=>b.getAttribute('data-mem-jump'));
-    const chron=[...document.querySelectorAll('[data-mem-chron]')].map(r=>({
-      id:r.getAttribute('data-mem-chron'),done:r.getAttribute('data-done')==='1',
-      unseen:r.getAttribute('data-unseen')==='1',
-      title:(r.querySelector('b')||{innerText:''}).innerText.trim(),
-      txt:r.innerText.replace(/\\s+/g,' ').trim()}));
-    const shown=chron.filter(r=>!r.unseen);
-    // 露了名的那些段标题 —— 未观测的行里一个字都不该沾
-    const shownTitles=shown.map(r=>r.title).filter(t=>t.length>1&&t!=='未观测');
-    const leak=chron.filter(r=>r.unseen&&shownTitles.some(t=>r.txt.includes(t))).map(r=>r.id);
-    const groups=[...document.querySelectorAll('[data-mem-mind-group]')].map(g=>({
-      sealed:g.getAttribute('data-sealed')==='1',txt:g.innerText}));
-    return {secs:secs.length,counts,rows,idx,
-      nav:!!document.querySelector('[data-mem-nav]'),
-      overflowX:document.documentElement.scrollWidth-window.innerWidth,
-      sectionWidth:Math.round((secs[1]||secs[0]).getBoundingClientRect().width),
-      rel:[...document.querySelectorAll('[data-mem-rel]')].map(x=>x.getAttribute('data-mem-rel')),
-      threads:[...document.querySelectorAll('[data-mem-thread]')].map(x=>x.getAttribute('data-mem-thread')),
-      /* 大事记里带了「分歧」那一枚标记的行（分歧是落在记录上的，不在伏笔那一栏） */
-      diverged:chron.filter(r=>r.done&&r.txt.includes('分歧')).map(r=>r.id),
-      sights:[...document.querySelectorAll('[data-mem-sight]')].map(x=>x.getAttribute('data-mem-sight')),
-      minds:document.querySelectorAll('[data-mem-mind]').length,
-      sealed:groups.filter(g=>g.sealed).length,sealedTxt:groups.filter(g=>g.sealed&&/封存/.test(g.txt)).length,
-      skills:document.querySelectorAll('[data-mem-skill]').length,
-      lockedSkills:document.querySelectorAll('[data-mem-skill][data-locked="1"]').length,
-      chronN:chron.length,done:chron.filter(r=>r.done).length,
-      unseen:chron.filter(r=>r.unseen).length,
-      seen:shown.length,leak,
-      unseenMarked:chron.filter(r=>r.unseen).every(r=>r.txt.includes('未观测')),
-      head:secs.map(s=>s.innerText.slice(0,40)).join(' | ')}})()`)
-  ok('K2-1 七栏都在（人物关系/事迹/伏笔/见闻/心迹/技能/大事记），目录也列全了，且不横向溢出',
-    k2m.secs === 7 && k2m.idx.length === 7 && k2m.overflowX <= 2
-    && k2m.nav === true && k2m.sectionWidth > 300,
-    `sections=${k2m.secs} index=${k2m.idx.join(',')} 溢出=${k2m.overflowX}px 正文宽=${k2m.sectionWidth}`)
-  /* 遇见谁由「读过哪几段」推出来（读过一段就自动登记了那一段的人），
-     所以这里不写死人数，只卡「数得对得上」与「该在的在、不该在的不在」。 */
-  ok('K2-2 目录上的数与栏里的行数一致（数不对就是有一栏在骗人）',
-    k2m.counts.人物关系 === k2m.rows.人物关系 && k2m.rows.人物关系 > 0
-    && k2m.counts.见闻 === 1 && k2m.rows.见闻 === 1
-    && k2m.counts.事迹 === 1 && k2m.rows.事迹 === 1
-    && k2m.counts.技能 === k2m.rows.技能
-    && k2m.counts.心迹 === k2m.minds && k2m.counts.大事记 === k2m.done,
-    JSON.stringify({counts:k2m.counts,rows:k2m.rows,minds:k2m.minds,done:k2m.done}))
-  ok('K2-3 人物关系：该在的在（露娜/恋兔光）· 操作员本人不在列（那是「他」，不是「关系」）',
-    k2m.rel.includes('luna') && k2m.rel.includes('hikari') && !k2m.rel.includes('operator')
-    && k2m.rel.length === k2m.rows.人物关系,
-    JSON.stringify(k2m.rel))
-  /* 伏笔这一栏只装**还悬着**的：正卡着的一段 + 应下没了的托付（做完的不再挂着）。
-     走了另一条路的那一段已经收束了，它落在「大事记」那一行的分歧标记上 —— 两处分工，
-     所以这里既卡伏笔只剩那两类，也卡那一枚标记确实挂在对的那一行。 */
-  ok('K2-4 伏笔只装还悬着的（正卡着一段 / 应下没了的托付），分歧标记落在已归档那一行上',
-    k2m.threads.filter(x=>x==='进行中').length === 1
-    && k2m.threads.filter(x=>x==='托付').length === 1
-    && k2m.threads.filter(x=>x==='分歧').length === 0
-    && k2m.diverged.length === 1 && k2m.diverged[0] === 'v1-1',
-    JSON.stringify({threads:k2m.threads,diverged:k2m.diverged}))
-  ok('K2-5 见闻只列登记过的（图鉴那条在、没登记的不冒出来）',
-    k2m.sights.length === 1 && k2m.sights[0] === 'soul-reservoir', JSON.stringify(k2m.sights))
-  ok('K2-6 心声按卷封存：一卷都没读完 → 正文一条不回放，只报条数',
-    k2m.minds === 0 && k2m.sealed > 0 && k2m.sealedTxt === k2m.sealed,
-    `回放 ${k2m.minds} 条 · 封存 ${k2m.sealed} 卷（都写着「封存」）`)
-  ok('K2-7 技能栏列得出现在这几手，解锁点没到的标成未解锁（不藏起来）',
-    k2m.skills > 0 && k2m.lockedSkills > 0 && k2m.lockedSkills < k2m.skills,
-    `共 ${k2m.skills} 手 · 锁着 ${k2m.lockedSkills} 手`)
-  ok('K2-8 不剧透：编年一段不少（57 行），没走到的一条都不露名 —— 只留「未观测」的位置',
-    k2m.chronN === 57 && k2m.done === 1 && k2m.unseenMarked === true && k2m.leak.length === 0
-    && k2m.seen === 2,
-    `57 行 · 已归档 ${k2m.done} · 露名 ${k2m.seen}（含正卡着的一段）· 遮蔽 ${k2m.unseen} · 泄名 ${JSON.stringify(k2m.leak)}`)
 
   /* ============ Phase L：标题「终端连接」→ 设置专用界面（无侧边栏）+ 返回标题按钮 ============ */
   console.log('\n[Phase L] P9 标题「终端连接」：仅设置一页（无侧边栏）· 返回标题按钮回标题')
@@ -4130,7 +3965,7 @@ try {
   /* M2 十一个视图：一屏一屏走，每屏都不许有元素探出视口。
      这条路是**全部**手机档改动的总账 —— 任何一处漏了 `min-width: 0`、
      少了一条窄屏规则、或者把那几处内联 px 忘在了原地，都会在这一条上现形。 */
-  const Z_NAVS = ['终端总览', '剧情推进', '地图', '低语者日志', '情景记忆库', '智库', '武装图鉴', '研究', '角色', '任务简报', '终末图鉴', '短信', '终端设置']
+  const Z_NAVS = ['终端总览', '剧情推进', '地图', '低语者日志', '智库', '武装图鉴', '研究', '角色', '任务简报', '终末图鉴', '短信', '终端设置']
   const zBad = []
   for (const v of Z_NAVS) {
     await goto(v)
@@ -4138,7 +3973,7 @@ try {
     const o = JSON.parse(await ev(zOverSrc))
     if (o.n !== 0) zBad.push(v + ' → ' + JSON.stringify(o.top))
   }
-  ok('Z2 十三个视图逐个走一遍：每一屏都没有元素探出视口（横滑条里的不算）',
+  ok('Z2 十二个视图逐个走一遍：每一屏都没有元素探出视口（横滑条里的不算）',
     zBad.length === 0, zBad.join(' | '))
 
   /* M3 顶栏折两行：读数那一簇落到标题那一簇的**下面**，并且它自己横滑得起来
@@ -4312,9 +4147,6 @@ try {
     }
     await sleep(600)
     await shot('o1-dashboard')
-    await goto('情景记忆库'); await sleep(1000); await shot('o2-memory-folded')
-    await ev(`(()=>{const b=document.querySelector('[data-fold-expand-all]');if(b)b.click();return true})()`)
-    await sleep(600); await shot('o3-memory-open')
     await goto('智库'); await sleep(1600)
     // 手册在世界书管理器下面，得滚过去；不滚，截到的只是版面顶上那一截。
     await ev(`(()=>{const m=document.querySelector('[data-manual]');if(m)m.scrollIntoView({block:'start'});return !!m})()`)

@@ -699,11 +699,23 @@ export function Missions() {
                         data-mainline-mission={m2.mainline ? m2.id : undefined}
                         data-mission-stage={m2.stage}
                       >
-                        <div className={css.rowMain}>
+                        <div className={css.rowHead}>
                           <span className={css.kind}>{m2.mainline ? '主线 · 观测' : m2.nature}</span>
-                          <h3 className={css.rowTitle}>{m2.title}</h3>
                           <span className={css.rowState} style={{ color: sm.color }}>{sm.label}</span>
                         </div>
+                        <h3 className={css.rowTitle}>{m2.title}</h3>
+                        <p className={css.cardDesc}>{m2.desc}</p>
+                        <div className={css.cardMeta}>
+                          <span>档案 {m2.no}</span>
+                          <span>地点 {m2.place}</span>
+                          <span>阶段 S{m2.stage}</span>
+                          <span>期限 · {m2.deadline}</span>
+                        </div>
+                        {m2.reward.length ? (
+                          <div className={css.cardReward}>
+                            {m2.reward.map((rw) => <span key={rw}>{rw}</span>)}
+                          </div>
+                        ) : null}
                         <div className={css.rowSide}>
                           <div className={css.asideAction}>
                             {m2.status === '锁定' ? (

@@ -93,6 +93,9 @@ try {
   await shot('03-dashboard')
 
   const nav = async (label, file) => {
+    /* 剧情推进是全屏的：左栏被藏进 chromeSink，先借常驻的 nav-dashboard 退回总览。 */
+    await ev(`(()=>{const b=document.querySelector('[data-guide="nav-dashboard"]');if(b)b.click();return true})()`)
+    await sleep(500)
     await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent&&x.textContent.includes(${JSON.stringify(label)}));if(!b)return false;b.click();return true})()`)
     await sleep(1400)
     await shot(file)
@@ -104,6 +107,10 @@ try {
   await nav('任务简报', '06-missions')
   await nav('短信', '07-tavern')
   await nav('终端设置', '08-settings')
+  await nav('图鉴', '09-codex')
+  await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent&&x.textContent.trim()==='智库');if(b)b.click();return true})()`)
+  await sleep(1200)
+  await shot('10-lore')
   const errs = await ev(`(()=>{const e=[];return e})()`)
   console.log('  ok, screenshots in ' + OUT)
 } catch (e) {

@@ -51,7 +51,13 @@
   background: var(--steel);
 }
 
-.board { display: flex; flex-direction: column; }
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  align-content: start;
+  padding: 12px;
+}
 
 /* ---------- 一屏两栏：左索引 / 右详情 ----------
    任务列表在左栏自己滚，选中那条的档案在右栏自己滚：页头与页签不参与
@@ -73,7 +79,7 @@
 .rail .empty { padding: 14px 0; }
 .split {
   display: grid;
-  grid-template-columns: 360px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 380px;
   gap: 16px;
   flex: 1;
   min-height: 0;
@@ -85,9 +91,7 @@
   overflow-y: auto;
   border: 1px solid var(--line);
   border-top: 2px solid var(--steel);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--steel) 5%, transparent), transparent 180px),
-    var(--bg-1);
+  background: var(--bg-1);
 }
 .detail {
   min-width: 0;
@@ -119,26 +123,29 @@
   border-top: 1px solid var(--line);
 }
 
-/* ---------- 一条任务 = 一行 ----------
-   两行：上面名称与状态，下面只留动作。选中那条左缘压一道 2px --steel，
-   与作战记录的语汇一致 —— 不加底色，也不加卡片壳。 */
+/* ---------- 一条任务 = 一张卡 ----------
+   牌面从上到下：类别与状态、任务名、三行梗概、档案行、奖励、动作。
+   卡与卡之间留 12px，不做整块底纹；选中那张四边转青。 */
 .row {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-height: 44px;
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--line);
-  border-left: 2px solid transparent;
-  transition: background var(--t-fast);
+  gap: 8px;
+  min-height: 210px;
+  padding: 13px 14px 12px;
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--line-2);
+  background: var(--bg-1);
+  box-shadow: none;
+  transition: border-color var(--t-fast), background var(--t-fast);
 }
-.row:hover { background: color-mix(in srgb, var(--steel) 3%, var(--bg-2)); }
+.row:hover { border-color: var(--line-3); background: var(--bg-2); }
 .rowOn {
-  border-left-color: var(--steel);
-  background: color-mix(in srgb, var(--steel) 6%, var(--bg-1));
+  border-color: var(--steel);
+  border-top-color: var(--steel);
+  background: color-mix(in srgb, var(--steel) 4%, var(--bg-1));
 }
 
-.rowMain { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.rowHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .kind {
   flex: 0 0 auto;
   padding: 2px 7px;
@@ -152,15 +159,44 @@
 }
 .row[data-mainline-mission] .kind { color: var(--violet-deep); border-color: var(--line-3); }
 .rowTitle {
-  flex: 0 1 auto;
   margin: 0;
   min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
+  line-height: 1.45;
   letter-spacing: 0.01em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.cardDesc {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--ink-mute);
+}
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: var(--ink-faint);
+}
+.cardReward {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ink-dim);
 }
 .rowState { flex: 0 0 auto; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; white-space: nowrap; }
 .rowMeta {
@@ -182,7 +218,7 @@
 .crewChip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--ink-dim); }
 .crewChip i { font-style: normal; font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); }
 
-.rowSide { min-width: 0; }
+.rowSide { min-width: 0; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
 .asideAction { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-start; }
 .rowSide :global(.btn) {
   min-height: 28px;
@@ -229,6 +265,7 @@
   :global(.vpage):has(> .wrap) { height: auto; overflow: visible; }
   .wrap { display: block; }
   .split { display: block; }
+  .board { grid-template-columns: 1fr; padding: 0; }
   .list { overflow: visible; border-right: 0; }
   .detail {
     overflow: visible;
@@ -236,7 +273,7 @@
     margin-top: 20px;
     border-top: 1px solid var(--line);
   }
-  .rowMain { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 6px 10px; }
+  .row { min-height: 0; }
   .asideAction { justify-content: flex-start; }
   .detailTitle { font-size: 16px; }
 }

@@ -16,11 +16,24 @@ import { SIDECAST, type SideCastEntry } from '../data/sidecast'
 import { ARMS } from '../data/arms'
 import { personaCardOf } from '../data/persona'
 import { DOSSIER } from '../data/dossiers'
+import { speakerVariants } from '../data/castmeta'
 import { COMMITTEE_RANK, SIDE_POTENTIAL, SIDE_TRAIT } from '../data/roster'
 import { ROSTER } from './battle/roster'
 import { OP_PERIODS } from './operator-arc'
 import { TIMELINE } from '../data/timeline'
 import type { Character, EndEntry, LoreEntry, TimelineEvent } from '../data/types'
+
+/** 每人的称呼表（全名 + 别名/昵称），供世界书命中：正文里叫「梅芙」也要能注入。 */
+const SPEAKER_NAMES: Record<string, string[]> = (() => {
+  const out: Record<string, string[]> = {}
+  for (const v of speakerVariants()) {
+    if (v.id === 'operator') continue
+    const list = out[v.id] ?? []
+    list.push(v.text)
+    out[v.id] = list
+  }
+  return out
+})()
 
 /** 停用词：分句后仍太泛、不宜作关键词的字串 */
 const STOP = new Set(['是', '的', '了', '与', '和', '在', '为', '之', '而', '——', '一', '中', '的', '世界', '天空', '欢迎', '来到'])
@@ -210,7 +223,7 @@ function charEntry(c: Character): LorebookEntry {
   })
   return entry(
     `ch-${c.id}`,
-    [c.name, c.callsign, c.role, c.epithet].filter(Boolean),
+    [c.name, c.callsign, c.role, c.epithet, c.division, c.scar, ...(SPEAKER_NAMES[c.id] ?? [])].filter(Boolean),
     content,
     10,
     c.name,
@@ -347,7 +360,7 @@ function sidecastEntry(s: SideCastEntry): LorebookEntry {
   })
   return entry(
     `sc-${s.id}`,
-    [s.name, s.alias].filter(Boolean),
+    [s.name, s.alias, s.role, ...(SPEAKER_NAMES[s.id] ?? [])].filter(Boolean),
     content,
     40,
     s.name,
@@ -585,7 +598,7 @@ export const OBSOLETE_CANON_IDS = ['book-canon-sidecast']
  *              每条在注入时还会补一行「此刻（本档）」—— 羁绊、关系档、称呼、行为偏移
  *              取自当前存档（lib/liverelation.ts），旧稿那份静态关系从此只是底账。
  */
-export const CANON_SEED_VERSION = 17
+export const CANON_SEED_VERSION = 18
 
 /** 种子内容签名：库 id + 词条数（用于决定是否重播） */
 export const CANON_SEED_KEY = 'zts-lore-seed-v1'

@@ -23,7 +23,6 @@ import type { StorageFault } from '../lib/slots'
 import { probeCg } from '../lib/cg'
 import { splitSpeech } from '../lib/dialogue'
 import { inkOf } from '../lib/hue'
-import { TICKS_PER_DAY } from '../lib/plot'
 import css from './PlotStage.module.css'
 
 export interface PlotStageProps {
@@ -59,7 +58,6 @@ export interface PlotStageProps {
   onViewRecords: () => void
   onFinishOffline: () => void
   onEndFree: () => void
-  onWait: (halfDays: number) => void
   onToggleFree: () => void
   onRollback: () => void
   onToggleUndo: () => void
@@ -170,7 +168,7 @@ export function PlotStage(props: PlotStageProps) {
     opName, castRows, options, concluded, pendingBattle, freeMode, freeEvent, lastEnded, fault,
     readonly, rollbackArmed, undoAccounts, offState,
     onSend, onStop, onPickOption, onAdvanceConcluded, onViewRecords, onFinishOffline, onEndFree,
-    onWait, onToggleFree, onRollback, onToggleUndo, onMode, onEnterBattle,
+    onToggleFree, onRollback, onToggleUndo, onMode, onEnterBattle,
     onOpenSave, onSettings, onExit, onReopen, editor,
   } = props
 
@@ -649,13 +647,12 @@ export function PlotStage(props: PlotStageProps) {
               </span>
             </div>
             <div className={css.menuSec}>
-              <span className={css.menuHead}>时间与自由活动</span>
+              <span className={css.menuHead}>自由活动</span>
               <div className={css.menuRow}>
-                <button className={css.btn} data-vn-wait="half" onClick={() => onWait(1)}>等半天</button>
-                <button className={css.btn} data-vn-wait="day" onClick={() => onWait(TICKS_PER_DAY)}>等一天</button>
                 <button className={cx(css.btn, freeMode && css.toolOn)} data-vn-free-toggle={freeMode ? '1' : '0'}
                   onClick={onToggleFree}>{freeMode ? '自由活动中' : '自由活动'}</button>
               </div>
+              <span className={css.menuNote}>脱纲推演，羁绊不动；时间随剧情自然往前走。</span>
             </div>
             <div className={css.menuSec}>
               <span className={css.menuHead}>回退</span>

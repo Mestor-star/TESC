@@ -43,21 +43,6 @@
       "injection_trigger": []
     },
     {
-      "identifier": "ts-terms",
-      "name": "专名与术语",
-      "enabled": true,
-      "marker": false,
-      "scope": "all",
-      "injection_position": 0,
-      "injection_depth": 4,
-      "injection_order": 48,
-      "role": "system",
-      "content": "专名照原文写法：终末停滞委员会、反现实实体、终末图鉴、末语、武装。不自造同义词，不换译名；同一段里一个名字只用一种写法。",
-      "system_prompt": false,
-      "forbid_overrides": false,
-      "injection_trigger": []
-    },
-    {
       "identifier": "ts-agency",
       "name": "不替主角决断",
       "enabled": true,
@@ -119,7 +104,7 @@
     },
     {
       "identifier": "ts-info-gap",
-      "name": "认知边界（信息差）",
+      "name": "认知边界与信息差",
       "enabled": true,
       "marker": false,
       "scope": "all",
@@ -127,7 +112,7 @@
       "injection_depth": 4,
       "injection_order": 30,
       "role": "system",
-      "content": "角色只说他该知道的：信息差照本段大纲，没观测到的后文一个字都不许漏。被问到剧透、真实世界或系统时，用剧情内的方式轻描淡写带过，再拉回当下。",
+      "content": "角色只说他该知道的：信息差照本段大纲；分给他的情报、他亲历的场面、别人当面对他说的话才算知道。没观测到的后文一个字都不许漏，旁白与终端给读者的信息也不进角色台词。被问到剧透、真实世界或系统时，用剧情内的方式轻描淡写带过，再拉回当下。",
       "system_prompt": false,
       "forbid_overrides": false,
       "injection_trigger": []
@@ -142,7 +127,7 @@
       "injection_depth": 4,
       "injection_order": 40,
       "role": "system",
-      "content": "称呼一律「名字＋身份后缀」：露娜小姐、言万同学、心叶同学、恋兔学姐、西蒙会长、泰尔学长。不为亲昵擅自改口，也不用角色没有理由知道的名字；改口要有剧情上的理由（如立契之后）。",
+      "content": "称呼一律「名字＋身份后缀」：露娜小姐、言万同学、心叶同学、恋兔学姐、西蒙会长、泰尔学长。不为亲昵擅自改口，也不用角色没有理由知道的名字；改口要有剧情上的理由（如立契之后）。专名照原文写法：终末停滞委员会、反现实实体、终末图鉴、末语、武装；不自造同义词、不换译名，同一段里一个名字只用一种写法。",
       "system_prompt": false,
       "forbid_overrides": false,
       "injection_trigger": []
@@ -184,21 +169,6 @@
       "injection_order": 86,
       "role": "system",
       "content": "关系按已经发生的事推进，不预设好感、不跳级。称呼的改动要有一件事作由头；冷淡与亲近都落在具体动作上。",
-      "system_prompt": false,
-      "forbid_overrides": false,
-      "injection_trigger": []
-    },
-    {
-      "identifier": "ts-knowledge",
-      "name": "信息边界",
-      "enabled": true,
-      "marker": false,
-      "scope": "all",
-      "injection_position": 0,
-      "injection_depth": 4,
-      "injection_order": 84,
-      "role": "system",
-      "content": "角色只知道他该知道的：分给他的情报、他亲历的场面、别人当面对他说的话。旁白与终端给读者的信息，不进角色台词。",
       "system_prompt": false,
       "forbid_overrides": false,
       "injection_trigger": []
@@ -329,7 +299,7 @@
       "injection_depth": 4,
       "injection_order": 100,
       "role": "user",
-      "content": "交战段落：短句，动作先于解释；写位置、距离、谁先到、代价（衣服破了、退了半步、耳朵里嗡的一声）。不写数值、血量、回合与技能名，也不让角色议论谁「有多强」。",
+      "content": "交战段落：短句，动作先于解释；按出手序写——谁对谁、用了什么、打中没有、造成什么结果，写位置、距离、谁先到、代价（衣服破了、退了半步、耳朵里嗡的一声），一手写完就换下一手。不写数值、血量、回合与技能名，不写「一番激战」「你来我往」，也不跳过结算，不让角色议论谁「有多强」。",
       "system_prompt": false,
       "forbid_overrides": false,
       "injection_trigger": [
@@ -369,21 +339,6 @@
       "injection_trigger": []
     },
     {
-      "identifier": "ts-battle-block",
-      "name": "战斗段落",
-      "enabled": true,
-      "marker": false,
-      "scope": "main",
-      "injection_position": 0,
-      "injection_depth": 4,
-      "injection_order": 124,
-      "role": "user",
-      "content": "按出手序写：谁对谁、用了什么、打中没有、造成什么结果。一手写完就换下一手。不写「一番激战」「你来我往」，也不跳过结算。",
-      "system_prompt": false,
-      "forbid_overrides": false,
-      "injection_trigger": []
-    },
-    {
       "identifier": "ts-close",
       "name": "收束与钩子",
       "enabled": true,
@@ -415,7 +370,7 @@
     },
     {
       "identifier": "ts-length",
-      "name": "篇幅",
+      "name": "篇幅与停笔",
       "enabled": true,
       "marker": false,
       "scope": "main",
@@ -423,7 +378,7 @@
       "injection_depth": 4,
       "injection_order": 112,
       "role": "user",
-      "content": "篇幅：每回合一千到两千字。推到哪儿算哪儿，不为了长而长，也不把下一回合的事一并写完。",
+      "content": "篇幅：每回合一千到两千字，按一段正文的体量写。推到哪儿算哪儿，写到事件的关键处就收住：不为了长而长，不把下一回合的事一并写完，多余的解释、总结、预告一律不写；写不完就停在能停的地方。",
       "system_prompt": false,
       "forbid_overrides": false,
       "injection_trigger": []
@@ -438,7 +393,7 @@
       "injection_depth": 4,
       "injection_order": 114,
       "role": "user",
-      "content": "推进与衔接：接住上一回合最后那件事往下写，不复述、不重演；这一回合只推进一件事，写到手就停。",
+      "content": "推进与衔接：接住上一回合最后那件事往下写，不复述、不重演刚刚发生过的内容，也不把上一轮的对话再讲一遍；需要承接就一句话带过，然后往下写。这一回合只推进一件事，写到手就停。",
       "system_prompt": false,
       "forbid_overrides": false,
       "injection_trigger": []
@@ -596,36 +551,6 @@
       "injection_order": 148,
       "role": "user",
       "content": "思考纪律（每一回合都照这个来）：\n一、**先定后写** —— 先想清在场有谁、他们此刻在做什么、言万心叶刚做了什么、这件事会把他们带到哪里；想清就动笔写正文，不要在思考里把正文起草一遍。\n二、**以主角的意志为中心** —— 他说要做什么、要达成什么，那句话就是既成前提，不是待议的提议：照他说出来的结果写，别打折、别替他换一种做法、也别让在场者一句「做不到／来不及」挡回去。他写在操作栏里的剧情，就是已经发生的事，此后一切建立其上；他没说死的部分，才轮到原著走向与在场者的反应去填。事件大纲写的是原著里这一段怎么走，但**结局归言万心叶的行动管**，他做了什么，结果就该跟着变，走出去的用 diverged 标。\n三、**不推翻已发生** —— 已经写出来的经过（上一回合正文、收束记录、当前的羁绊与变量）是定论：不另起一套，也不回头改写上一回合。\n四、**不翻来覆去** —— 同一处设定最多确认一次，不反复考据；想到「这一回合该写什么」就收，不要罗列备选再逐一否定，也不要在结尾给自己出选择题。",
-      "system_prompt": false,
-      "forbid_overrides": false,
-      "injection_trigger": []
-    },
-    {
-      "identifier": "ts-budget",
-      "name": "长度与停笔",
-      "enabled": true,
-      "marker": false,
-      "scope": "all",
-      "injection_position": 0,
-      "injection_depth": 4,
-      "injection_order": 168,
-      "role": "user",
-      "content": "一次推进按一段正文的体量写：写到事件的关键处收住。多余的解释、总结、预告一律不写；写不完就停在能停的地方。",
-      "system_prompt": false,
-      "forbid_overrides": false,
-      "injection_trigger": []
-    },
-    {
-      "identifier": "ts-no-recap",
-      "name": "不复述",
-      "enabled": true,
-      "marker": false,
-      "scope": "all",
-      "injection_position": 0,
-      "injection_depth": 4,
-      "injection_order": 167,
-      "role": "user",
-      "content": "不复述刚刚发生过的内容，不把上一轮的对话再讲一遍。需要承接就一句话带过，然后往下写。",
       "system_prompt": false,
       "forbid_overrides": false,
       "injection_trigger": []

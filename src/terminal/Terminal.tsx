@@ -52,7 +52,7 @@ import {
 /* 读档确认面板借存读档浮层那一套壳（遮罩 + 面板），不另开一份样式 */
 import scss from '../components/SaveDialog.module.css'
 
-export type ViewId = 'dashboard' | 'plot' | 'map' | 'saga' | 'memory' | 'lore' | 'arms' | 'research' | 'archive' | 'missions' | 'codex' | 'tavern' | 'settings'
+export type ViewId = 'dashboard' | 'plot' | 'map' | 'saga' | 'lore' | 'arms' | 'research' | 'archive' | 'missions' | 'codex' | 'tavern' | 'settings'
 
 /** 各页在终端里的深度。只用来判「前进 / 返回 / 同级」，不是菜单顺序：
     同一格里换页签（图鉴三册）算同级，从主页往下走算前进。 */
@@ -60,7 +60,6 @@ const VIEW_RANK: Record<ViewId, number> = {
   dashboard: 0,
   map: 1,
   saga: 1,
-  memory: 1,
   arms: 2,
   codex: 2,
   lore: 2,
@@ -209,9 +208,6 @@ export interface TerminalState {
   unsetVar: (k: string) => boolean
   /** 改名（先拷后删）；目标已占用或源不存在 → false 且不动数据 */
   renameVar: (from: string, to: string) => boolean
-  /** 变量面板开关（NavRail 底部「变量」按钮；Plot 等亦可经 ctx 打开） */
-  varsOpen: boolean
-  setVarsOpen: (open: boolean) => void
   /** 这一场约会此刻挂着的那张 CG（导演没点名 → null，不摆图） */
   cgOf: (id: string) => string | null
   /**
@@ -1053,8 +1049,6 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void syncResearch(Object.keys(epDone).length)
   }, [epDone])
-  /** 变量面板浮层开关 */
-  const [varsOpen, setVarsOpen] = useState(false)
   /** 「存读档」浮层开关 */
   const [slotsOpen, setSlotsOpen] = useState(false)
   /* 通知队列是模块级那份（见 pushToast 上头那一段）：重挂载换实例，
@@ -2379,8 +2373,6 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
     freeMode,
     setFreeMode,
     closeFreeSlot,
-    varsOpen,
-    setVarsOpen,
     records: world.records,
     meetChar,
     completeEvent,

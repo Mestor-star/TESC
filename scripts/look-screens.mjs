@@ -32,10 +32,10 @@ const SHOTS = process.env.SHOTS !== '0'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 mkdirSync(OUT, { recursive: true })
 
-/* 13 屏，按导航那一排的原名点名（goto 就是按按钮文字找）。
+/* 12 屏，按导航那一排的原名点名（goto 就是按按钮文字找）。
    名字与 src/App.tsx 的 NAV 一字不差 —— 那儿改了名，这儿跟着改。 */
 const SCREENS = [
-  '终端总览', '剧情推进', '地图', '低语者日志', '情景记忆库', '智库', '武装图鉴',
+  '终端总览', '剧情推进', '地图', '低语者日志', '智库', '武装图鉴',
   '研究', '角色', '任务简报', '终末图鉴', '短信', '终端设置',
 ]
 
@@ -212,6 +212,11 @@ async function boot() {
   return pick.kind
 }
 async function goto(viewTxt) {
+  /* 剧情推进是全屏的：进去之后左栏被藏起来，先借常驻的 nav-dashboard 把手退回总览。 */
+  if (viewTxt !== '终端总览') {
+    await ev(`(()=>{const b=document.querySelector('[data-guide="nav-dashboard"]');if(b)b.click();return true})()`)
+    await sleep(400)
+  }
   const c = await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent&&x.textContent.includes(${JSON.stringify(viewTxt)}));if(!b)return false;b.click();return true})()`)
   if (!c) throw new Error('goto failed: ' + viewTxt)
   await poll(`!document.querySelector('[data-view-loading]')`, 20000, '视图 chunk: ' + viewTxt)

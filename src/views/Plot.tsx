@@ -1098,13 +1098,6 @@ export function Plot() {
           push('success', '关系档位', `${personOf(x.char)?.name ?? x.char} —— 此刻是「${relName(x.tier)}」。`, false)
         }
       }
-      if (fx.flags.length) {
-        const shown = fx.flags
-          .map(([k, v]) => `${k} = ${typeof v === 'string' ? v : String(v)}`)
-          .slice(0, 3)
-          .join(' · ')
-        push('info', '变量已自动更新', fx.flags.length > 3 ? `${shown} 等 ${fx.flags.length} 项` : shown, false)
-      }
       // 交战先于收束结算：本段打完，再由操作员点「进入下一事件」推进
       /* 窄闸（主人 2026-09-16 拍）：这一段**正史里明写着没有对手**时，交战指令一律丢弃 ——
          模型在那儿报交战是幻觉（提示词那一层已经收窄过一轮，见 plot.ts 的 battle 那一段），
@@ -1848,20 +1841,6 @@ export function Plot() {
     push('decode', '自由时间 · 到此为止', `${ev.group} —— 推演接回主线。这一格发生过的事仍留在会话里，可重读。`, false)
   }
 
-  /**
-   * 「等一等」—— **玩家显式拨钟**（右栏那两枚：半天 / 一天）。
-   *
-   * 三条推进路径里唯一不要模型参与的一条：按一下就落盘、写一条观测记录，
-   * 正文一个字都不动。一格 = 半天（见 lib/plot.ts 的叙事时钟那一节），
-   * 所以半天推 1 格、一天推 2 格。
-   */
-  const waitAWhile = (halfDays: number) => {
-    advanceTick(halfDays)
-    const unit = halfDays >= TICKS_PER_DAY ? '一天' : '半天'
-    const day = Math.floor(nextTick(world, halfDays) / TICKS_PER_DAY)
-    push('info', `时间推进 · ${unit}`, `时间推进：第 ${day} 日 · ${unit}`, false)
-  }
-
   /** 补发指令：仅要求模型回一个事件指令块 */
   const resendDirective = async () => {
     if (!focusEv || busy || !ready) return
@@ -2413,26 +2392,6 @@ export function Plot() {
         <div className={css.barRight}>
           <span className="chip">{doneCount}/{total} 事件</span>
           <span className="chip" data-records={records.length}>{records.length} 记录</span>
-          {/* 「等一等」：玩家显式让时间往前走，**不经过模型** —— 三条推进路径里最短的一条。
-              一格 = 半天，所以两档各推 1 / 2 格；按一下同时写一条观测记录。 */}
-          <button
-            className="btn btn--ghost"
-            style={{ fontSize: 12 }}
-            data-wait="half"
-            onClick={() => waitAWhile(1)}
-            title="等半天：时钟往前推一格，段头的「第 N 日」跟着走。"
-          >
-            等一等（半天）
-          </button>
-          <button
-            className="btn btn--ghost"
-            style={{ fontSize: 12 }}
-            data-wait="day"
-            onClick={() => waitAWhile(TICKS_PER_DAY)}
-            title="等一天：时钟往前推两格，段头的「第 N 日」跟着走。"
-          >
-            等一等（一天）
-          </button>
           {/* 自由活动开关。与卷间那一格**同一个状态**：开到哪儿都算「这一段羁绊不动」。
               卷间那一格自己就是开着的（段 id 带 free:）—— 这一枚按钮照的是**段外**的那一路，
               所以它只改操作员按下与否，不改段本身。 */}
@@ -3271,7 +3230,6 @@ export function Plot() {
         onViewRecords={() => navigate('saga')}
         onFinishOffline={finishOffline}
         onEndFree={endFree}
-        onWait={waitAWhile}
         onToggleFree={toggleFree}
         onRollback={doReopen}
         onToggleUndo={() => setUndoAccounts((v) => !v)}
