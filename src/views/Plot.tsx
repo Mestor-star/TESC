@@ -63,6 +63,7 @@ import { startTabLock, subscribeTabLock, tabLockState, tabWriteBlocked, takeover
 import { isStale, turnsFor } from '../lib/turns'
 import { relName } from '../data/rel'
 import { Portrait } from '../components/Portrait'
+import { PlotStage } from '../components/PlotStage'
 /* 会话流那套壳（旁白块 / 台词框 / 推演折叠 / 接续选项 / 输入带）**住在
    components/PlotFlow.tsx** —— 约会专线取的是同一份（主人：两边要原模原样）。
    这里只引，不再自己排一遍。 */
@@ -498,6 +499,7 @@ export function Plot() {
     records, requestProfile, bumpIntim, bumpAttire, dryAttireAll, castOfEvent, setCast, placeOfEvent, setPlace,
     bumpActs, setRel, relOf, advanceTick, intimOf,
     freeMode, setFreeMode, closeFreeSlot,
+    setSlotsOpen,
     dateRequest, clearDateRequest, logEpoch,
   } = useTerminal()
 
@@ -655,6 +657,16 @@ export function Plot() {
     setPendingBattle(m)
     writePendingBattle(m)
   }, [])
+  /* 「自由活动」开关：旧页那一枚与全屏舞台菜单里那一枚走同一条路。 */
+  const toggleFree = useCallback(() => {
+    const on = !freeMode
+    setFreeMode(on)
+    push('info', on ? '自由活动 · 开' : '自由活动 · 关',
+      on
+        ? '从此刻起不走大纲：想做什么都行。这期间羁绊不动，开发度 / 次数账 / 关系档位照常记。'
+        : '接回主线 —— 推演重回大纲。',
+      false)
+  }, [freeMode, setFreeMode, push])
   const [stamina, setStamina] = useState<StaminaState>({ cur: TUNING.spMax, max: TUNING.spMax, chargeAt: 0 })
   const [growth, setGrowth] = useState<Record<string, number>>({})
   /** 买来的终末等级（与任务成长合流后才进战斗 —— 见 store 的 effectiveGrowth） */
@@ -796,6 +808,12 @@ export function Plot() {
     if (pendingBattle && (pendingBattle.evId !== focusEv?.id || epDone[pendingBattle.evId])) applyBattle(null)
   }, [concluded, pendingBattle, focusEv?.id, epDone, applyConcluded, applyBattle])
   const activeLog = focusEv ? logs[focusEv.id] ?? [] : []
+  /* 末条导演回执上的接续选项：全屏舞台与旧页读同一份（旧页仍由每条消息自己渲染）。 */
+  const stageOptions = useMemo(() => {
+    const last = activeLog[activeLog.length - 1]
+    const ops = last?.meta?.options
+    return last?.from === 'them' && ops && ops.length ? ops : []
+  }, [activeLog])
   /* 「加载更早」的窗口：只渲染最近 shown 条（消息本身、顺序、落盘全不变） */
   const shownStart = Math.max(0, activeLog.length - shown)
   /* 换段 = 重新从最近那一截看起（窗口不跨段沿用，二次确认也一并复位） */
@@ -2338,7 +2356,7 @@ export function Plot() {
     .filter((e) => e.id !== focusEv?.id && (logs[e.id]?.length ?? 0) > 0)
     .map((e) => ({ ev: e, msgs: logs[e.id] }))
 
-  return (
+  const page = (
     <div className="vpage">
       <div className="vhead">
         <div>
@@ -2422,15 +2440,7 @@ export function Plot() {
             className={`btn ${freeMode ? 'btn--primary' : 'btn--ghost'}`}
             style={{ fontSize: 12 }}
             data-free-toggle={freeMode ? '1' : '0'}
-            onClick={() => {
-              const on = !freeMode
-              setFreeMode(on)
-              push('info', on ? '自由活动 · 开' : '自由活动 · 关',
-                on
-                  ? '从此刻起不走大纲：想做什么都行。这期间羁绊不动，开发度 / 次数账 / 关系档位照常记。'
-                  : '接回主线 —— 推演重回大纲。',
-                false)
-            }}
+            onClick={toggleFree}
             title={freeMode
               ? '此刻是自由活动：推演脱纲，羁绊不动。按一下接回主线。'
               : '进入自由活动：推演脱纲一会儿 —— 闲逛、办事、赴约、私密往来都行，这期间羁绊不动。'}
@@ -3217,6 +3227,64 @@ export function Plot() {
           }}
         />
       ) : null}
+    </div>
+  )
+
+  /* 全屏 VN：可见层是 PlotStage，旧消息流整页留在账本层 ——
+     冒烟与回放认的还是旧把手（data-narration / data-say / data-past / data-concluded），
+     所以它必须**仍在 DOM 里、仍参与布局**，只是挪到屏外并透明。
+     作战那一层不能进账本：作战屏自己是 fixed inset:0，藏在 opacity:0 里就看不见了。 */
+  if (plotBattle) return <div className={css.stageRoot}>{page}</div>
+  if (lane !== 'main') return <div className={css.stageRoot}>{page}</div>
+  return (
+    <div className={css.stageRoot}>
+      <PlotStage
+        ev={focusEv}
+        total={total}
+        done={doneCount}
+        recordCount={records.length}
+        lane={lane}
+        onLane={setLane}
+        log={activeLog}
+        liveText={live && live.evId === focusEv.id ? extractLiveDisplay(live.text) : ''}
+        busy={busy}
+        mode={mode}
+        ready={ready}
+        cfgLoaded={cfgMain !== undefined}
+        opName={opName}
+        castRows={castRows}
+        options={stageOptions}
+        concluded={concluded}
+        pendingBattle={pendingBattle}
+        freeMode={freeMode}
+        freeEvent={isFreeId(focusEv.id)}
+        lastEnded={lastEnded}
+        fault={fault}
+        readonly={tabLock.readonly}
+        rollbackArmed={confirmBack}
+        undoAccounts={undoAccounts}
+        offState={offState.id === focusEv.id ? offState : { state: 'idle' }}
+        onSend={send}
+        onStop={stop}
+        onPickOption={(op) => void pickOption(op)}
+        onAdvanceConcluded={() => void advanceFromConcluded()}
+        onViewRecords={() => navigate('saga')}
+        onFinishOffline={finishOffline}
+        onEndFree={endFree}
+        onWait={waitAWhile}
+        onToggleFree={toggleFree}
+        onRollback={doReopen}
+        onToggleUndo={() => setUndoAccounts((v) => !v)}
+        onMode={setMode}
+        onEnterBattle={() => {
+          if (pendingBattle) setPlotBattle({ mission: pendingBattle.mission, squad: pendingBattle.squad })
+        }}
+        onOpenSave={() => setSlotsOpen(true)}
+        onSettings={() => navigate('settings')}
+        onExit={() => navigate('dashboard')}
+        onReopen={doReopen}
+      />
+      <div className={css.ledger} aria-hidden="true">{page}</div>
     </div>
   )
 }

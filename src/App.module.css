@@ -340,6 +340,13 @@
   grid-column: 1 / -1;
 }
 
+/* 剧情推进是整屏剧演：轨道让位，主区横跨整行，`.screen` 不再当滚动容器、
+   也不铺那层方格底 —— 舞台自己是一张纯白纸（见 views/Plot 的 .stageRoot）。 */
+.chromeSink { display: none; }
+.rootSolo { grid-template-columns: 1fr; }
+.mainSolo { grid-column: 1 / -1; height: 100dvh; }
+.screenSolo { overflow: hidden; background-color: var(--bg-1); background-image: none; }
+
 .topbar {
   flex: 0 0 auto;
   height: var(--topbar-h);
@@ -688,7 +695,10 @@
   /* 网格翻个面：左边那条 74px 的轨道撤场，改占**最后一行**。
      `1fr auto` 而不是 `auto 1fr` —— 主区吃掉剩下的全部高度，底条按自己那份。 */
   .root { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  /* 剧演那一路底下没有轨道，别白白留出 auto 的第二行。 */
+  .rootSolo { grid-template-rows: 1fr; }
   .main { grid-row: 1; height: auto; min-height: 0; }
+  .mainSolo { height: 100dvh; }
   /* 设置专用界面（`.mainWide`）本来就横跨整行、底下没有轨道：
      单列网格里它落第一行，第二行 auto 没有内容就是 0 高，不必另写一条。 */
 

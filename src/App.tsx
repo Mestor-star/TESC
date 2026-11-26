@@ -583,13 +583,18 @@ function Shell() {
   /* 换模块就换一段底：每个模块有自己的环境音 */
   useEffect(() => { setBed(bedForView(view)) }, [view])
 
+  /* 剧情推进是**整屏的剧演**：进了这一页就把轨道、顶栏、页签一起收走，
+     连 `.screen` 那层方格底与径向光也不要 —— 舞台自己是一张纯白纸。 */
+  const full = view === 'plot'
   return (
-    <div className={`${css.root} app--stage ${css.bootPop}`}>
-      <NavRail />
-      <div className={css.main}>
-        <TopStatus view={view} />
-        <SectionTabs />
-        <main className={css.screen} data-guide="screen">
+    <div className={`${css.root} app--stage ${css.bootPop}${full ? ` ${css.rootSolo}` : ''}`}>
+      {/* 全屏剧演里导航栏不上屏，但仍留在 DOM：旧冒烟靠 nav-* 离开这一页，
+          观测者自己则走舞台的退出键。display:none 不参与布局，也不进 innerText。 */}
+      {full ? <div className={css.chromeSink} aria-hidden="true"><NavRail /></div> : <NavRail />}
+      <div className={`${css.main}${full ? ` ${css.mainSolo}` : ''}`}>
+        {full ? null : <TopStatus view={view} />}
+        {full ? null : <SectionTabs />}
+        <main className={`${css.screen}${full ? ` ${css.screenSolo}` : ''}`} data-guide="screen">
           <Stage />
         </main>
       </div>

@@ -928,3 +928,26 @@
   .editHint,
   .editWarn { font-size: 11px; }
 }
+
+/* ============ 全屏 VN 的两个容器 ============
+   可见舞台自己铺满一屏；旧消息流整页留在 `.ledger` 里 ——
+   它仍在 DOM、仍参与布局（冒烟的读法要的是这个），透明且不收指针。
+   `overflow-x:auto` 是给手机档溢出探针的：它跳过横滑祖先里的元素。 */
+.stageRoot {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg-1);
+}
+.ledger {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
