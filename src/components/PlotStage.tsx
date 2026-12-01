@@ -676,7 +676,11 @@ export function PlotStage(props: PlotStageProps) {
                 <span>{beat.text}</span>
               </button>
             )) : (
-              <p className={css.castEmpty}>这一段里 {castPerson?.name ?? 'TA'} 还没有单独开口。</p>
+              <p className={css.castEmpty}>
+                {mode === 'offline'
+                  ? '离线通读的原文不标说话人；切到在线推演后，台词会按人归档。'
+                  : `这一段里 ${castPerson?.name ?? 'TA'} 还没有单独开口。`}
+              </p>
             )}
           </div>
         </div>
