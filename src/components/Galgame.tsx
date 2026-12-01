@@ -149,7 +149,7 @@ function toScript(log: ChatMsg[], people: GalPerson[]): GalLine[] {
 
 export function Galgame({
   cast, party, log, cgId, cgDir, cgNote, intimate, showcase, onShowcaseDone,
-  options, busy, youName = '你',
+  options, busy, youName = '操作员',
   onPickOption, onEditLine, editor, empty,
 }: GalgameProps) {
   const people = useMemo(() => [cast, ...party], [cast, party])

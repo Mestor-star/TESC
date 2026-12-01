@@ -179,7 +179,7 @@ export function Map() {
       >
         <i className={css.marDot} data-shape={n.layer} />
         <span className={css.marName}>{shortName(n.name)}</span>
-        {mark === 'here' ? <span className={css.hereTag}>你在这里</span> : null}
+        {mark === 'here' ? <span className={css.hereTag}>当前位置</span> : null}
       </button>
     )
   }
@@ -225,7 +225,7 @@ export function Map() {
         <div className="vhead__right">
           <span className="chip" data-map-count>{onMap.length} 处于图上</span>
           <span className={'chip ' + (hereNode ? css.hereChip : css.hereChipOff)}>
-            {hereNode ? '你在这里 · ' + hereNode.name : '当前地点不在图上'}
+            {hereNode ? '当前位置 · ' + hereNode.name : '当前地点不在图上'}
           </span>
           <span className="chip">方向键选点 · Z 打开 · Esc 收起</span>
         </div>
@@ -282,7 +282,7 @@ export function Map() {
             <h2 className={css.sideName}>{shown.name}</h2>
 
             <div className={css.tags}>
-              {shown.id === hereMarkId ? <span className={css.tagHere}>你在这里</span> : null}
+              {shown.id === hereMarkId ? <span className={css.tagHere}>当前位置</span> : null}
               {shown.geo ? <span className={css.tagFaint}>{shown.geo[0]}° · {shown.geo[1]}°</span> : null}
               {shown.frame ? <span className={css.tagHere}>本世界的归属</span> : null}
               {shown.r !== undefined ? (

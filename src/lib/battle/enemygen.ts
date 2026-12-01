@@ -2,18 +2,19 @@
    敌体 · 现场生成
    ------------------------------------------------------------
    敌人不再从原文档案里点名。进战斗之前，拿这一场的现场条件
-   （编号、地点、阶段、性质）问一次推演通道，让它现造三名
-   「这一段可能撞上的对手」；玩家挑一位开打。
+   （编号、地点、阶段、性质）问一次推演通道，让它现造一个敌阵：
+   一名首领加两名随从，三种不同职能。低危险度只首领上场，随从到
+   危险度 5 才同场 —— 整阵一起上会把低阶战斗抬成三倍难度。
    原文里的具名对手不再作为对手出场。
 
    两条硬规矩：
-     · 通道没配 / 调不通 / 回包读不出来 → 作战系统按同一套档位现推三名后备，
+     · 通道没配 / 调不通 / 回包读不出来 → 作战系统按同一套档位现推一个后备敌阵，
        战斗入口不会因为没网卡住；
      · 模型只给名字、定位、偏置与三手技能的名字，**数值一律在本地算**。
        五轴、血量、时期增幅都走 tuning 的同一把尺，模型改不动平衡。
 
-   生成出来的这一组存在 FoeTarget.pack 里；选谁，谁排第 0 位
-   （见 lib/battle/foegen 的 packBossOf）。
+   生成出来的这一组存在 FoeTarget.pack 里：首领排第 0 位，两名随从按危险度
+   决定是否同场（见 lib/battle/foegen 的 packBossOf）。
    ============================================================ */
 
 import { chatCompletion, isReady } from '../api'
@@ -29,7 +30,7 @@ const FX: readonly FxKind[] = ['slash', 'blast', 'guitar', 'seal', 'drone', 'noi
 const SYSTEM = [
   '你在为一场战斗现场生成敌体。',
   '不要引用任何已有作品、原作、既有角色或既有剧情里的名字、地名、事件。',
-  '只依据下面这份现场条件，造三个这一场可能撞上的对手。',
+  '只依据下面这份现场条件，造一个这一场会撞上的敌阵：一名首领、两名随从。',
   '每个对手都要像这一场里真的会长出来的东西：性质、地点、危险度对得上。',
   '不要写比喻，不要写解释，不要写「不是 A 而是 B」。',
   '只输出 JSON 数组，不要围栏，不要多余的字。',
@@ -155,10 +156,9 @@ function packOf(mission: Mission, raws: RawFoe[], origin: string, fallbackNames:
   )
 }
 
-/** 把一个 pack 转成池里的一条：选中的那一位排到第 0 位，其余仍跟着它上场。 */
-function targetOf(mission: Mission, progress: number, pack: GenFoe[], at: number, key: string): FoeTarget {
-  const head = pack[at] ?? pack[0]!
-  const ordered = [head, ...pack.filter((g) => g !== head)]
+/** 一个敌阵就是一条：首领排在 pack[0]，两名随从跟在后头（同场与否由 derive 定）。 */
+function targetOf(mission: Mission, progress: number, pack: GenFoe[], key: string): FoeTarget {
+  const head = pack[0]!
   return {
     key,
     name: head.name,
@@ -167,7 +167,7 @@ function targetOf(mission: Mission, progress: number, pack: GenFoe[], at: number
     origin: head.origin,
     why: head.why,
     forced: mission.forced === true,
-    pack: ordered,
+    pack,
     progress: clamp(progress, 0, 1),
   }
 }
@@ -259,7 +259,7 @@ function fallbackRaws(nature: string): FallbackRaw[] {
 
 export function fallbackFoePool(mission: Mission, progress = 0.5): FoeTarget[] {
   const pack = packOf(mission, fallbackRaws(mission.nature), '作战系统现推', ['现场观测体', '现场观测体 乙', '现场观测体 丙'])
-  return [0, 1, 2].map((i) => targetOf(mission, progress, pack, i, 'sys-' + mission.id + '-' + i))
+  return [targetOf(mission, progress, pack, 'sys-' + mission.id)]
 }
 
 /* ------------------------------------------------------------------
@@ -274,7 +274,7 @@ function promptOf(mission: Mission): string {
     '',
     '不要使用任务标题、档案、原文人物或原文事件的任何专名。',
     '',
-    '输出 JSON 数组，恰好三项。每项字段：',
+    '输出 JSON 数组，恰好三项：第一项是首领，后两项是随从。每项字段：',
     'name 字符串，不超过 18 字；sigil 单字；cls 不超过 10 字；',
     'trait 字符串，不超过 64 字，写它是什么、怎么打，不写比喻；',
     'why 字符串，不超过 56 字，写它为什么在这一场；',
@@ -282,7 +282,7 @@ function promptOf(mission: Mission): string {
     'bias 对象，键只能取 破坏力 / 敏捷度 / 物理抗性 / 反现实亲和 / 意志力，值为 0.82~1.2，可省略；',
     'skills 数组，恰好三项，每项 { name 不超过 16 字, desc 不超过 70 字, line 不超过 40 字（这一手出手时它说的一句话）, axis 五轴之一, fx 只能取 slash / blast / guitar / seal / drone / noise, power 0.8~3.2 }；',
     '第 1 手是普攻，第 2 手是造成伤害的战技，第 3 手是防御或减益。',
-    '三个对手之间要分得开：出手快慢、硬软、远近各偏一边。',
+    '首领与两名随从要分得开：一个压阵、一个抢手、一个守或扰，三种职能各偏一边。',
   ].join('\n')
 }
 
@@ -314,8 +314,8 @@ function parseList(text: string): RawFoe[] | null {
 }
 
 /**
- * 问一次模型，造三名这一场的对手。失败时**不抛**：返回作战系统的后备池，
- * 调用方不需要再写一层 catch。
+ * 问一次模型，造这一场的一个敌阵（首领加两名随从）。失败时**不抛**：
+ * 返回作战系统的后备敌阵，调用方不需要再写一层 catch。
  */
 export async function generateFoePool(
   mission: Mission,
@@ -339,7 +339,7 @@ export async function generateFoePool(
     const raws = parseList(text)
     if (!raws || raws.length === 0) return fallbackFoePool(mission, progress)
     const pack = packOf(mission, raws, '模型现推', ['现场观测体', '现场观测体 乙', '现场观测体 丙'])
-    return [0, 1, 2].map((i) => targetOf(mission, progress, pack, i, 'ai-' + mission.id + '-' + i))
+    return [targetOf(mission, progress, pack, 'ai-' + mission.id)]
   } catch {
     return fallbackFoePool(mission, progress)
   }

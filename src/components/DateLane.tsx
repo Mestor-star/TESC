@@ -877,7 +877,7 @@ export function DateLane({ rvId, onPick }: DateLaneProps = {}) {
                     不需要兜底链，也免得 CgSlot 自己的把手把「摆了几张」数成两三张。 */}
                 <img
                   src={cgUrl('cg-date-shop-luna', 'lunaSFW')}
-                  alt="换上新的一身，站在你面前"
+                  alt="换上新的一身，站在面前"
                   data-cg-slot="cg-date-shop-luna"
                   style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'var(--radius)' }}
                 />

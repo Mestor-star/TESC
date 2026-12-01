@@ -470,7 +470,7 @@ export function Codex() {
                   <div className={css.sealTitle}>档案封存 · 未解明</div>
                   <p className={css.sealText}>
                     「{openEnd.name}」在委员会档案中处于封存状态。此条目与正文事件暂无编号关联，
-                    无法随剧情自动登记——如你已在某段故事中与之遭遇，可手动解封登记以补全观测记录。
+                    无法随剧情自动登记——如已在某段故事中与之遭遇，可手动解封登记以补全观测记录。
                   </p>
                   <div className={css.sideFoot}>
                     <button className="btn btn--primary" onClick={() => doRegister(openEnd)}>

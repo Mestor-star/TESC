@@ -97,7 +97,7 @@ export class ErrorBoundary extends Component<Props, State> {
           </div>
           <p className={css.lead}>
             {chunk
-              ? '没能拉到的，是这一页的那块代码，不是你的进度 —— 多半是网拖了一下，或者页面自己缓存着上一版的入口。世界进度、羁绊、观测记录与所有存档都还在，一个字没动。重新载入一次就好。'
+              ? '没能拉到的，是这一页的那块代码，不是本地进度 —— 多半是网拖了一下，或者页面自己缓存着上一版的入口。世界进度、羁绊、观测记录与所有存档都还在，一个字没动。重新载入一次就好。'
               : '终端在处理这一段时停住了。世界进度与档案都还在，不必慌 —— 先记下下面的原文，再选一条路走。'}
           </p>
           <pre className={css.err}>{err.name}: {err.message}{'\n\n'}{err.stack}</pre>

@@ -645,6 +645,8 @@ export function Plot() {
    * 「进入下一事件」会拦下来。带的这份编成就是现场那几个人，不能另叫别人来。
    */
   const [pendingBattle, setPendingBattle] = useState<PendingBattleMark | null>(readPendingBattle)
+  /** 上一仗是「没打过」回来的：舞台的待战卡换成再战口径（撤退不算）。 */
+  const [battleLost, setBattleLost] = useState(false)
   /* 这两格的每一次换手都从这一个门过 —— 立起来、清掉都同步写盘。
      清的那几条路不止一条（归档 / 续话 / pickOption / clearThread / rollbackAt /
      rewriteReply / 回退上一段 / 打赢那一场），全走同一个门才不会漏写一条、
@@ -656,6 +658,7 @@ export function Plot() {
   const applyBattle = useCallback((m: PendingBattleMark | null) => {
     setPendingBattle(m)
     writePendingBattle(m)
+    if (!m) setBattleLost(false)
   }, [])
   /* 「自由活动」开关：旧页那一枚与全屏舞台菜单里那一枚走同一条路。 */
   const toggleFree = useCallback(() => {
@@ -1133,7 +1136,7 @@ export function Plot() {
            不由回执说了算（见 lib/freetime.ts 的 FREE_FRAME：别自己宣布自由时间结束）。
            也不落 `concluded`：那一条会摆出「进入下一事件」的收束栏，而这一格没有记录可写。 */
         if (isFreeId(evId)) {
-          push('info', '这一段还在自由时间里', '收束由你说了算 —— 右栏「进入下一卷」才接回主线。', false)
+          push('info', '这一段还在自由时间里', '收束由操作员决定 —— 右栏「进入下一卷」才接回主线。', false)
           return
         }
         const digest = (fx.digest?.trim() || ev?.summary || '').trim()
@@ -1207,7 +1210,7 @@ export function Plot() {
                判据放在设 needDir 之前：needDir 是「当前回合还缺指令」的全局标记，
                过期的那条没资格改它。 */
             if (turn !== turnSeq) {
-              push('warn', '补收指令已过期', '补收回来的指令属于上一个回合 —— 那之后你又推了一回合，这一条按过期丢弃（变量与收束以新回合为准）。', false)
+              push('warn', '补收指令已过期', '补收回来的指令属于上一个回合 —— 那之后又推了一回合，这一条按过期丢弃（变量与收束以新回合为准）。', false)
               console.info(`[plot] 补收指令被判过期丢弃：起于第 ${turn} 回合，当前第 ${turnSeq} 回合`)
               return false
             }
@@ -2101,7 +2104,7 @@ export function Plot() {
           <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.85, margin: 0, color: 'var(--ink-mute)' }}>
             两卷之间的空档。这一段<b>不按大纲走</b> —— 闲逛、找人说话、接件要办的事、赴一场约、
             两个人的私密往来都行。只有一条：<b>这期间羁绊一律不动</b>（开发度、次数账、关系档位、
-            照常各记各的）。什么时候收，由你说了算 —— 按「进入下一卷」接回主线。
+            照常各记各的）。什么时候收，由操作员决定 —— 按「进入下一卷」接回主线。
           </p>
         ) : null}
         {/* 大纲默认不显示（尚未发生的收束摆在侧栏＝剧透），但代码留着：
@@ -2257,7 +2260,7 @@ export function Plot() {
           <div className="panel__body" style={{ padding: 32, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' }}>
             <b style={{ fontSize: 22 }}>主线与插曲全部推演完毕</b>
             <p className="muted" style={{ maxWidth: 520, lineHeight: 1.9, margin: 0, color: 'var(--ink-mute)' }}>
-              已收束 {total} 个事件，写入 {records.length} 条记录。你可以回到低语者日志回顾整个记录流，或重置世界进度重新开始。
+              已收束 {total} 个事件，写入 {records.length} 条记录。可回到低语者日志回顾整个记录流，或重置世界进度重新开始。
             </p>
             <div style={{ display: 'flex', gap: 10, marginTop: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
               <button className="btn btn--primary" style={{ fontSize: 12 }} onClick={() => navigate('saga')}>
@@ -2776,8 +2779,8 @@ export function Plot() {
                     title={ready ? '从头推演这一事件' : '此段尚无会话'}
                     body={ready
                       ? (pastBlocks.length
-                        ? '写下的都留在上面了。本段由你起头——输入任意消息开始这一事件。'
-                        : '输入任意消息，导演会依据大纲铺陈局势并由你接续行动。')
+                        ? '写下的都留在上面了。本段由操作员起头：输入任意消息开始这一事件。'
+                        : '输入任意消息，导演会依据大纲铺陈局势，由操作员接续行动。')
                       : '配置主线通道后即可在线推演；当前可切「离线通读」阅读本段原文。'}
                   />
                 ) : (
@@ -2904,7 +2907,7 @@ export function Plot() {
                         style={{ fontSize: 12 }}
                         data-conclude-manual="1"
                         onClick={concludeManual}
-                        title="你自己判定这一段走完了：按「人工判定」写入记录并推进（关系门槛没走到会拦下）"
+                        title="由操作员判定这一段走完了：按「人工判定」写入记录并推进（关系门槛没走到会拦下）"
                       >
                         这一段落幕（我判定）
                       </button>
@@ -2925,21 +2928,21 @@ export function Plot() {
                 && (logs[focusEv.id]?.length ?? 0) > 0 ? (
                 <div className={css.concludedBar} data-conclude-bar="1">
                   <div className={css.concludedHead}>
-                    <b>这一段落幕 · 由你判定</b>
+                    <b>这一段落幕 · 由操作员判定</b>
                     <div className={css.concludedActs}>
                       <button
                         className="btn btn--ghost"
                         style={{ fontSize: 12 }}
                         data-conclude-manual="1"
                         onClick={concludeManual}
-                        title="你自己判定这一段走完了：按「人工判定」写入记录并推进（关系门槛没走到会拦下）"
+                        title="由操作员判定这一段走完了：按「人工判定」写入记录并推进（关系门槛没走到会拦下）"
                       >
                         这一段落幕（我判定）
                       </button>
                     </div>
                   </div>
                   <span className={css.concludedNote}>
-                    模型还没宣布这一段收束。你判断该了结的事已经了结，就按这一枚写下记录 —— 摘要照这一段原有的规则取
+                    模型还没宣布这一段收束。操作员判断该了结的事已经了结，就按这一枚写下记录 —— 摘要照这一段原有的规则取
                     （有收官叙述就用它，没有就用本段概述）；关系门槛没走到会被拦下。
                   </span>
                 </div>
@@ -3059,7 +3062,7 @@ export function Plot() {
               {pendingBattle && pendingBattle.evId === focusEv.id && !busy ? (
                 <div className={css.battleBar} data-plot-battle={pendingBattle.mission.id}>
                   <div className={css.battleHead}>
-                    <b>交战 · {pendingBattle.name}</b>
+                    <b>{battleLost ? `再战 · ${pendingBattle.name}` : `交战 · ${pendingBattle.name}`}</b>
                     <div className={css.battleActs}>
                       <button
                         className="btn btn--primary"
@@ -3068,7 +3071,7 @@ export function Plot() {
                         onClick={() => setPlotBattle({ mission: pendingBattle.mission, squad: pendingBattle.squad })}
                         title="按现场这几个人开打；打赢了本事件才继续"
                       >
-                        <Sword size={14} weight="bold" /> 进入战斗
+                        <Sword size={14} weight="bold" /> {battleLost ? '再战' : '进入战斗'}
                       </button>
                     </div>
                   </div>
@@ -3078,7 +3081,9 @@ export function Plot() {
                     ))}
                   </div>
                   <span className={css.battleNote}>
-                    这一仗要打赢：撤退或战败都回到正文，按钮还在。应敌的只有现场这几个人，别处的人调不过来。
+                    {battleLost
+                      ? '上一仗没过：剧情不会推进，回到这里点「再战」重新打。应敌的只有现场这几个人。'
+                      : '这一仗要打赢：撤退或战败都回到正文，按钮还在。应敌的只有现场这几个人，别处的人调不过来。'}
                   </span>
                 </div>
               ) : null}
@@ -3114,15 +3119,18 @@ export function Plot() {
           bag={bag}
           /* 上阵这几个人跟你的羁绊 —— 连携接得多快、本人多硬气都看它 */
           bond={bondOfSquad(plotBattle.squad)}
+          backLabel="回到剧情"
           /* 撤退或战败：回到正文，这一仗还没了结 —— pendingBattle 留着，按钮还在 */
-          onExit={async (spLeft, eq) => {
+          onExit={async (spLeft, eq, outcome) => {
             await settleExit(spLeft, eq, stamina)
             setEquip(eq)
             setPlotBattle(null)
+            setBattleLost(outcome === 'lost')
             await loadKit()
           }}
           /* 打赢：这一仗翻篇，收束栏的「进入下一事件」这才放行 */
           onSettled={async (rec: BattleRecord, spLeft, eq, bagLeft) => {
+            setBattleLost(false)
             const line = await settleWin({ rec, spLeft, equip: eq, bag: bagLeft, stamina, bumpBond })
             push('success', '交战归档', line, false)
             /* —— 战果 → 主线：数据侧那几个函数从这一行起有了读者 ——
@@ -3216,6 +3224,7 @@ export function Plot() {
         options={stageOptions}
         concluded={concluded}
         pendingBattle={pendingBattle}
+        battleLost={battleLost}
         freeMode={freeMode}
         freeEvent={isFreeId(focusEv.id)}
         lastEnded={lastEnded}

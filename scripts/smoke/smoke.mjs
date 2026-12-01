@@ -2063,15 +2063,9 @@ try {
   }
   await sleep(150)
   await ev(`(()=>{const b=document.querySelector('[data-launch]');if(b)b.click();return true})()`)
-  /* 作战屏现在先出「选目标」那一层（可打的目标不止一个时）：方向键挑、Z 开打。
-     对手是进场后才生成的：先等这一层把三张牌长出来（或只剩一位、直接进了战斗），
-     只有一个目标时按不到这一层 —— 所以探一下，有就按 Z。 */
-  await poll(`!!document.querySelector('[data-battle]') || document.querySelectorAll('[data-target-option]').length > 0`, 20000, 'N picker ready')
-  const nPick = await ev(`(()=>{const p=document.querySelector('[data-target-picker]');if(!p)return 0;return p.querySelectorAll('[data-target-option]').length})()`)
-  if (nPick) {
-    await ev(`(()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'z',bubbles:true}));return true})()`)
-    await sleep(120)
-  }
+  /* 作战屏不再给玩家挑目标：进场先排一阵（一首领两随从），排完直接进战斗。
+     等待层也带 data-target-picker，所以两种状态都算「已就绪」，接着等真正的作战屏。 */
+  await poll(`!!document.querySelector('[data-battle]') || !!document.querySelector('[data-target-picker]')`, 20000, 'N battle or loading')
   await poll(`!!document.querySelector('[data-battle]')`, 12000, 'N battle mounted')
   const nFoe = await ev(`(()=>{const f=document.querySelector('[data-foe-card]');const a=document.querySelector('[data-atb]');
     const p=document.querySelector('[data-party-field]');
@@ -3598,8 +3592,8 @@ try {
     return {txt:s.innerText.replace(/\\s+/g,' '),
       n:document.querySelectorAll('[data-date-person]').length,
       wears:document.querySelectorAll('[data-date-wear]').length}})()`)
-  ok('V7 旧档（没时间 · 没同场）：照实写「没说定」「只有你们两个」，一个人一张图位',
-    vOld.txt.includes('没说定') && vOld.txt.includes('只有你们两个')
+  ok('V7 旧档（没时间 · 没同场）：照实写「没说定」「只有两位」，一个人一张图位',
+    vOld.txt.includes('没说定') && vOld.txt.includes('只有两位')
     && vOld.n === 1 && vOld.wears === 1, JSON.stringify(vOld))
 
   /* V8 约会 CG 的第三道窄法：**买完衣服、试穿上了**那一张才点得到

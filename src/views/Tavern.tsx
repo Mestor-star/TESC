@@ -364,7 +364,7 @@ export function Tavern() {
              当场跳页等于把回信藏起来。这里只报信 + 递一个跳法，
              真正「跳过去」的是正文那一路（推演回执里落下同一类指令时，
              在线推演那边会当场把这一路打开，见 views/Plot.tsx 的 rvVer 那只效果）。 */
-          push('decode', 'TA 约你出去', `${c.name} · ${invited.title}（${invited.place}）—— 在「在线推演 · 约会专线」赴这一场。`, false)
+          push('decode', 'TA 发起邀约', `${c.name} · ${invited.title}（${invited.place}）—— 在「在线推演 · 约会专线」赴这一场。`, false)
         }
       } catch (e) {
         if ((e as Error).name === 'AbortError') {
@@ -645,7 +645,7 @@ ${preset.post}` : '')
           <h1>角色短信</h1>
           <div className="vhead__sub">
             名册即角色档案的全员，解锁口径也与档案一致 —— 剧情里「遇见」过的才发得出去，其余在名册上挂着锁。
-            人格取自各自的分层人物卡（逐字考据的外貌 / 性格 / 说话方式 / 关系…），回复由你在终端设置里配好的推演通道生成；
+            人格取自各自的分层人物卡（逐字考据的外貌 / 性格 / 说话方式 / 关系…），回复由终端设置里配好的推演通道生成；
             走「角色短信」通道，可带轻量羁绊。密钥仅存本机。
           </div>
         </div>
@@ -811,7 +811,7 @@ ${preset.post}` : '')
                         </span>
                         <span className={css.castSub}>
                           {rv.title}
-                          {rv.from === 'them' ? ' · TA 约的你' : ''}
+                          {rv.from === 'them' ? ' · TA 发起的邀约' : ''}
                         </span>
                         <span className={css.castSub} style={{ color: 'var(--ink-faint)' }}>
                           <MapPin size={10} weight="bold" /> {rv.place}
@@ -853,7 +853,7 @@ ${preset.post}` : '')
                 />
                 {tasks.length === 0 ? (
                   <span className="muted tiny" style={{ padding: '2px 8px', lineHeight: 1.7, color: 'var(--ink-faint)' }}>
-                    还没有人托付你什么。角色在短信里正经交代要办的事，会落在这里 —— 闲聊与问候不会。
+                    还没有登记待办。角色在短信里正经交代要办的事，会落在这里 —— 闲聊与问候不会。
                   </span>
                 ) : null}
                 {tasks.map((t) => (
@@ -1128,7 +1128,7 @@ ${preset.post}` : '')
                   setGroupPick(null)
                   setGroupName('')
                   enter(g.id)
-                  push('info', '群聊已建立', `${g.name} · ${g.charIds.length} 人。第一句由你起头。`, false)
+                  push('info', '群聊已建立', `${g.name} · ${g.charIds.length} 人。第一句由操作员起头。`, false)
                 }}
               >
                 建群（{groupPick.length}）

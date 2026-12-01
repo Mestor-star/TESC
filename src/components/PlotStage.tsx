@@ -54,6 +54,8 @@ export interface PlotStageProps {
   options: string[]
   concluded: ConcludedMark | null
   pendingBattle: PendingBattleMark | null
+  /** 上一仗是打输了回来的（不是主动撤出） */
+  battleLost?: boolean
   freeMode: boolean
   freeEvent: boolean
   lastEnded: { id: string; title: string; digest: string; diverged: boolean; mode: string } | null
@@ -185,7 +187,7 @@ function optionBody(op: string): string {
 export function PlotStage(props: PlotStageProps) {
   const {
     ev, total, done, recordCount, lane, onLane, log, past, liveText, busy, mode, ready, cfgLoaded,
-    opName, castRows, options, concluded, pendingBattle, freeMode, freeEvent, lastEnded, fault,
+    opName, castRows, options, concluded, pendingBattle, battleLost, freeMode, freeEvent, lastEnded, fault,
     readonly, rollbackArmed, undoAccounts, offState,
     onSend, onStop, onPickOption, onAdvanceConcluded, onViewRecords, onFinishOffline, onEndFree,
     onToggleFree, onRollback, onToggleUndo, onMode, onEnterBattle,
@@ -584,12 +586,16 @@ export function PlotStage(props: PlotStageProps) {
                 ) : null}
 
                 {pendingHere ? (
-                  <div className={css.card} data-vn-battle={pendingBattle.name}>
-                    <b>打到一半 · {pendingBattle.name}</b>
-                    <p>这一场的对手已经落定；打完再回来推进这一段。</p>
+                  <div className={css.card} data-vn-battle={pendingBattle.name} data-vn-battle-lost={battleLost ? '1' : undefined}>
+                    <b>{battleLost ? `上一仗没过 · ${pendingBattle.name}` : `打到一半 · ${pendingBattle.name}`}</b>
+                    <p>
+                      {battleLost
+                        ? '目标还在，剧情停在这里。点下面再打一次。'
+                        : '这一场的对手已经落定；打完再回来推进这一段。'}
+                    </p>
                     <div className={css.cardActs}>
                       <button className={css.btnPrimary} data-vn-enter-battle onClick={onEnterBattle} disabled={busy}>
-                        进入战斗 <ArrowRight size={14} weight="bold" />
+                        {battleLost ? '再战' : '进入战斗'} <ArrowRight size={14} weight="bold" />
                       </button>
                     </div>
                   </div>
@@ -682,7 +688,7 @@ export function PlotStage(props: PlotStageProps) {
                     ) : (
                       <span className={css.wait}>{mode === 'offline'
                         ? offState.state === 'loading' ? '正在取本段原文…' : offState.state === 'miss' ? '原文切片缺失；仍可直接归档本段。' : '这一段还没有载入原文。'
-                        : busy ? '导演正在编织叙事…' : '这一段还没有开口。写下你要做的事，或直接继续推演。'}</span>
+                        : busy ? '导演正在编织叙事…' : '这一段还没有开口。写下这一手要做的事，或直接继续推演。'}</span>
                     )}
                   </div>
                   <div className={css.boxFoot}>
@@ -713,8 +719,8 @@ export function PlotStage(props: PlotStageProps) {
                       data-vn-input
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}
-                      placeholder="写下你要做的事，或直接点『继续推演』"
-                      aria-label="你要做的事"
+                      placeholder="写下要做的事，或直接点『继续推演』"
+                      aria-label="要做的事"
                     />
                     <button className={css.send} type="submit" data-vn-send disabled={busy || !ready}>
                       {busy ? '生成中' : '推演'}

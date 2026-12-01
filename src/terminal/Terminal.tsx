@@ -2273,7 +2273,7 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
     if (unlockReady && !unlocked) {
       setUnlocked(true)
       const un = TIMELINE.find((e) => e.id === unlockEventId)
-      push('success', '事件完成 · 欢迎来到，终末停滞委员会', un ? `你已成为苍之学园的正式成员。${un.title}` : '你已成为苍之学园的正式成员。', false)
+      push('success', '事件完成 · 欢迎来到，终末停滞委员会', un ? `已登记为苍之学园的正式成员。${un.title}` : '已登记为苍之学园的正式成员。', false)
     }
   }, [unlockReady, unlocked, push])
 

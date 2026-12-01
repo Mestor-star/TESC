@@ -142,7 +142,7 @@ export function Lore() {
           <div className="vhead__kicker">DATA / THINK TANK</div>
           <h1>智库</h1>
           <div className="vhead__sub">
-            本页即世界书管理器：上方管理与编辑你的世界书（启用命中 / 浏览编辑 / 新建 / 删除 / 导入 / 导出）；
+            本页即世界书管理器：上方管理与编辑本终端的世界书（启用命中 / 浏览编辑 / 新建 / 删除 / 导入 / 导出）；
             下方为只读总览，按世界观、势力、概念、人物、事件五类收录，共 {TOTAL} 条。
             世界书里的 canon 词条与这里同源。
           </div>

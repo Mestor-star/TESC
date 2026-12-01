@@ -67,7 +67,7 @@ function AudioPanel() {
                 {a.beds ? '底噪：开' : '底噪：关'}
               </button>
               <span className={css.hint}>
-                各模块那段会自己走的垫乐。默认是关的 —— 不替你做主要不要听音乐。
+                各模块那段会自己走的垫乐。默认是关的 —— 要不要听音乐，由操作员决定。
                 关掉它，音效（按钮、作战演出）不受影响。
               </span>
             </label>
@@ -184,7 +184,7 @@ function AiLogPanel() {
       </PanelHead>
       <div className={css.form} data-fold-body>
         <div className={css.note}>
-          <b>用来核对后台 AI 有没有真的吃到你配的东西。</b><br />
+          <b>用来核对后台 AI 有没有真的吃到配置的东西。</b><br />
           每一趟请求都留一条：通道、模型、生效预设**实际进了哪几条**指令、世界书命中多少字、提示词全文、回来的字数与耗时。
           预设套用了却一条没进、世界书一本没命中、密钥不对被网关挡回来，都在这上面一眼看出来。
         </div>
@@ -588,8 +588,8 @@ function SmsAutoPanel() {
       </div>
       <div className={css.form}>
         <div className={css.note}>
-          <b>默认关：她不主动，只回你。</b><br />
-          关着时只有你发出去的那一条才会招来回复；她不会按节拍自己找你（约你出来那一路也跟着停）。
+          <b>默认关：不主动来信，只回信。</b><br />
+          关着时只有发出去的那一条才会招来回复；不会按节拍自己来信（约会邀约那一路也跟着停）。
           打开之后恢复「隔一阵子自己发一条」的老行为。开关存在本终端（键名 zts-sms-auto:v1），
           关掉只是不再<b>产生</b>新的来信 —— 已经收到的线程、未读角标一条都不动。
         </div>
@@ -608,7 +608,7 @@ function SmsAutoPanel() {
                 {on ? '主动来信：开' : '主动来信：关'}
               </button>
               <span className={css.hint}>
-                主动来信（她会主动找你）。默认关 —— 想让她自己有动静时才打开。
+                主动来信（角色会主动发消息）。默认关 —— 需要角色自己有动静时才打开。
               </span>
             </label>
           </div>
@@ -1210,7 +1210,7 @@ export function Settings() {
         <div className={css.form}>
           <div className={css.note}>
             <b>世界书与「方案」只落本终端，绝不包含密钥。</b><br />
-            世界书存有本终端从 canon 生成的种子书与你导入／编辑的内容，可整库导出一份备份 JSON；
+            世界书存有本终端从 canon 生成的种子书与导入／编辑的内容，可整库导出一份备份 JSON；
             备份不含接口密钥（密钥在 api:main / api:sms，也不会被写进任何文件）。下方「整库备份」导入会覆盖当前世界书与启用标记。
           </div>
 
@@ -1295,7 +1295,7 @@ export function Settings() {
           </div>
 
           {confirmAct === 'clear' ? (
-            <div className={css.confirmNote}>清空会删除全部世界书（含你导入的），下次打开剧情推进会重建内置 canon 世界书。</div>
+            <div className={css.confirmNote}>清空会删除全部世界书（含导入的），下次打开剧情推进会重建内置 canon 世界书。</div>
           ) : null}
 
           <div className={css.schemeBox}>
@@ -1395,7 +1395,7 @@ export function Settings() {
           <div className={css.note}>
             <b>会话留存于本终端。</b><br />
             剧情会话（zts-plot:v1）与角色短信线程（zts-tavern:v1）均留在本终端本地，不含密钥。
-            对话内容会送往你所配置的接口地址，请勿在其中输入真实账号密码或敏感信息。
+            对话内容会送往所配置的接口地址，请勿在其中输入真实账号密码或敏感信息。
           </div>
           <div className={css.note}>
             <b>兼容性说明。</b><br />

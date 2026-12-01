@@ -247,8 +247,8 @@ export function Saga() {
 
           <div className="panel__body" data-fold-body>
             <p className={css.wlNote}>
-              这 24 条是原文里绕不开的那几件事。结果不动，过程归你 —— 每条下面写着能改的那几样，
-              以及「你把它绕开时，它怎么回来」。已落地 / 此刻到期 / 还没到 / 已错过，四档各自有记。
+              这 24 条是原文里绕不开的那几件事。结果不动，过程归操作员 —— 每条下面写着能改的那几样，
+              以及「把它绕开时，它怎么回来」。已落地 / 此刻到期 / 还没到 / 已错过，四档各自有记。
             </p>
 
             <ol className={css.ancList}>

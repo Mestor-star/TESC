@@ -67,8 +67,10 @@ interface Props {
      它唯一的去处是被塞进 createBattle，于是「本场战果」变成「钱包 + 战果」，
      结算再把这一整笔加回钱包（见 engine 的 `coin: 0` 那一处说明）。
      作战屏里一处都不显示余额，所以拆掉它什么也不缺。 */
-  /** 撤出：消耗已扣，不结算任务 */
-  onExit: (spLeft: number, equip: Record<string, string>) => void
+  /** 撤出 / 战败：消耗已扣，不结算任务；outcome 让剧情页区分「主动撤」与「没打过」 */
+  onExit: (spLeft: number, equip: Record<string, string>, outcome?: 'quit' | 'fled' | 'lost') => void
+  /** 收场按钮回到哪里（剧情页传「回到剧情」，任务页默认任务板） */
+  backLabel?: string
   /** 归档：把已写完作战记录的一场交回上层落库 */
   onSettled: (
     rec: BattleRecord, spLeft: number, equip: Record<string, string>, bag: Record<string, number>,
@@ -218,7 +220,7 @@ let releaseTimer = 0
 
 function BattleField({
   mission, squad, progress, growth, stamina, equip, owned, bag, morphPool, bond, target,
-  onExit, onSettled,
+  onExit, onSettled, backLabel,
 }: Props) {
   const [st, setSt] = useState<BattleState>(() =>
     createBattle({
@@ -1232,6 +1234,7 @@ ${siteR.f.word}`}>
                   key={t.id}
                   className={css.traitChip}
                   data-synergy={t.id}
+                  aria-label={t.name}
                   title={`${t.desc}${t.link
                     ? `　连携：${t.link.name} —— ${t.link.desc}`
                       + (t.link.squad
@@ -1245,7 +1248,7 @@ ${siteR.f.word}`}>
                           + '　接法：条件一到就接 —— 防御只是架着，不算出手，接不上')
                     : ''}`}
                 >
-                  <b>{t.name}</b>
+                  <i className={css.traitName}>{t.name}</i>
                   {t.link ? (
                     <>
                       <i className={css.linkGauge} data-link-gauge={t.id} data-squad={t.link.squad ? '1' : undefined} data-full={t.link.cur >= t.link.max ? '1' : undefined} data-cut={t.link.base > t.link.max ? '1' : undefined}>
@@ -1261,12 +1264,12 @@ ${siteR.f.word}`}>
                         <em className={css.linkHint} data-link-hint={t.id} title={t.link.squad
                           ? '全员能量已满：谁出手，这一记整队连携就跟谁出去，全队一起吃加成'
                           : '追击随时可接：搭档出手时打穿破绽、或对面正在咏唱，这一手就自己接上去'}>
-                          {t.link.squad ? '全员满 · 出手即接' : '冷却已过 · 见条件即接'}
+                          {t.link.squad ? '◎' : '↯'}
                         </em>
                       ) : null}
                     </>
                   ) : (
-                    <i className={css.traitMark}>{t.mark}</i>
+                    <em className={css.traitState}>{t.mark}</em>
                   )}
                 </span>
               ))}
@@ -1541,9 +1544,13 @@ ${siteR.f.word}`}>
               narrating={narrating}
               filed={filed}
               st={st}
+              backLabel={backLabel}
               onFile={() => {
                 if (!rec || filed) return
-                if (st.phase !== 'won') { onExit(st.sp, equipMap); return }
+                if (st.phase !== 'won') {
+                  onExit(st.sp, equipMap, st.phase === 'fled' ? 'fled' : 'lost')
+                  return
+                }
                 setFiled(true)
                 onSettled(rec, st.sp, equipMap, st.bag)
               }}
@@ -1951,6 +1958,7 @@ function LinkBoard({ rows }: { rows: LinkBoardRow[] }) {
             data-link-row={r.id}
             data-ready={r.ready ? '1' : undefined}
             data-blocked={r.blocked ? '1' : undefined}
+            title={r.conds.length ? `${r.name}：${r.conds.join('；')}` : r.name}
           >
             <div className={css.linkRowTop}>
               <b className={css.linkRowName}>{r.name}</b>
@@ -2164,6 +2172,14 @@ function Bar({ c }: { c: Combatant }) {
   )
 }
 
+/* 状态只上符号与读数：名字、来由、还剩几拍全在 title / aria-label 里。
+   正面与负面都只读，不再用整词把敌我卡片挤成两行。 */
+const BUFF_ICON: Record<string, string> = {
+  atk: '▲', spd: '»', evade: '≈', acc: '⊕', shield: '◆', mark: '●', slow: '▽',
+  silence: '×', bleed: '▼', frail: '▽', stasis: '∅', lockdown: '▣', stall: '‖',
+  skillMul: '✦', crit: '✶',
+}
+
 function BuffTags({ c }: { c: Combatant }) {
   const guard = c.guardAxis ? c.guardPts : 0
   /* 破绽「零」的第二种来源：护盾被削到零、但**没有**被掀开（guardMend === 0）。
@@ -2178,96 +2194,93 @@ function BuffTags({ c }: { c: Combatant }) {
   const label = BUFF_LABEL
   return (
     <div className={css.buffs}>
-      {/* 狂暴 —— 又一夜「不挂在 c.buffs 里」的坑，与 no-heal / guard-clear 同一类：
-          它直接改面板（见 types 的 Combatant.enraged 与 engine 的 checkEnrage），
-          所以通用那份 buff 清单**读不到它**，必须在这儿单独长一枚。
-          一枚标签说两件事：它更凶了，以及——它把壳掀开了。后面那半句是本条的意义：
-          狂暴给的是**一个窗口**，不是一段纯数值增强（docs §2.1 那条批评）。
-          窗口那半句只在真被掀开时写（guardMend > 0），否则标签会替引擎撒谎。 */}
+      {/* 狂暴：血线跌破门槛后它不再省力，破绽也被掀开。 */}
       {c.enraged ? (
         <span className={css.buff} data-buff="enrage" data-debuff="1"
           data-enrage-open={c.guardMend > 0 ? '1' : undefined}
+          aria-label="狂暴"
           title={'狂暴：血跌破门槛之后它不再省力 —— 破坏力 +'
             + Math.round(TUNING.enrageAtk * 100) + '%、充能 +'
             + Math.round(TUNING.enrageSpd * 100) + '%，一个形态只狂暴一次（换形态重新算）。'
             + (c.guardMend > 0 ? '代价是破绽被整个掀开：这一段它没有壳，往这个窗口里压。' : '')}>
-          狂暴{c.guardMend > 0 ? <i className={css.buffT}>破防</i> : null}
+          <span aria-hidden="true">▲</span>
+          {c.guardMend > 0 ? <i className={css.buffT}>◇</i> : null}
         </span>
       ) : null}
 
-      {/* 破绽：反现实实体身上那层「只有对上这条轴才削得动」的护盾。
-          轴名直接挂在标签上 —— 这一条的全部意义就是让玩家**读**出来它怕什么，
-          藏起来的话，五轴里另外四条就永远只是面板上的装饰。 */}
+      {/* 破绽：只有对上这条轴才削得动；轴名进 title。 */}
       {c.guardAxis && guard > 0 ? (
         <span className={css.buff} data-buff="guard" data-guard-axis={c.guardAxis}
           data-guard-left={guard}
+          aria-label={`破绽 · ${c.guardAxis}`}
           title={`破绽护盾：只有「${c.guardAxis}」这一路的攻击削得动（每段削 1 点），削穿它停一拍且挨打更重。还剩 ${guard} 点`}>
-          破绽 · {c.guardAxis}<i className={css.buffT}>{guard}</i>
+          <span aria-hidden="true">◇</span><i className={css.buffT}>{guard}</i>
         </span>
       ) : null}
-      {/* 尽碎：护盾被整个掀开的那一段（guardMend > 0）。
-          与上面那枚**不会同时出现** —— 这段里 guardPts 是 0，上面那枚自己就隐了。
-          所以要单独长一枚：屏幕上的「0 点破绽」有两种来源，一种是本来就没有这层，
-          一种是**有、但正被掀着**。少了这一枚，后者看着跟前者一模一样，
-          玩家会以为这场从头到尾就没有破绽层可读。轴名照旧挂上（详情点开写得更全）。 */}
+      {/* 尽碎：护盾被整个掀开，这一段不会重凝。 */}
       {c.guardAxis && c.guardMend > 0 ? (
         <span className={css.buff} data-buff="guard-clear" data-debuff="1"
           data-guard-axis={c.guardAxis}
+          aria-label={`破绽尽碎 · ${c.guardAxis}`}
           title={`破绽尽碎：整层「${c.guardAxis}」被掀开了，现在 0 防 —— 这一回合里既砸不出「打穿」、它也不会重凝，`
             + '过完这一回合才按满点凝回来。'}>
-          破绽尽碎<i className={css.buffT}>{c.guardMend}</i>
+          <span aria-hidden="true">✕</span><i className={css.buffT}>{c.guardMend}</i>
         </span>
       ) : null}
-      {/* 破绽归零 —— 「零」的第二种来源（见上面 guardZero 的注）。
-          它跟「尽碎」在同一处读：都是 0 点，但这一枚说的是「会自己凝回来」。
-          少了这一枚，一记同调把壳削到 0 的那一回合在屏上什么都不显示，
-          玩家只会以为「这只敌人的破绽层不见了」。 */}
+      {/* 归零：只是被削没了，下一拍自己凝回来。 */}
       {guardZero ? (
         <span className={css.buff} data-buff="guard-zero"
+          aria-label="破绽归零"
           title={'破绽归零：那层「' + c.guardAxis + '」的护盾已经被削到 0 点，'
             + '但这只是削没了 —— 它过一拍会自己凝回来（' + c.guardMax + ' 点）。'
             + '与「破绽尽碎」不是一件事：那一枚是被人按着、整整一回合不许重凝。'}>
-          破绽归零<i className={css.buffT}>待凝</i>
+          <span aria-hidden="true">○</span><i className={css.buffT}>0</i>
         </span>
       ) : null}
 
-      {/* 禁疗：被「禁止命令」钉住的那一段（noHealRounds > 0）。
-          另一枚**必须单独长出来**的标签，理由和上面那枚同源但方向相反：
-          它不挂在任何一条 buff 上（那一栏数的是「本人出手几次」，而被钉的人未必轮得到出手），
-          所以它不会出现在下面那份 c.buffs 的通用清单里 ——
-          少了这一枚，「它这回合回了多少血」在屏幕上就完全无从解释：
-          玩家只会看到治疗打上去、血条纹丝不动，像是遇到了 bug（这正是主人报的那个观感的反面）。
-          上的是**还剩几回合**，与 guardMend 同一个读数单位。 */}
+      {/* 禁疗：回血一律无效，还剩几回合。 */}
       {c.noHealRounds > 0 ? (
         <span className={css.buff} data-buff="no-heal" data-debuff="1"
+          aria-label="禁疗"
           title={'禁疗：这一整个回合里它一滴血也回不上来 —— 自身的被动自愈、同伴的治疗、'
             + '乃至补给道具，凡是回血的一律不生效。复活不受影响。过完这一回合才解。'}>
-          禁疗<i className={css.buffT}>{c.noHealRounds}</i>
+          <span aria-hidden="true">⊘</span><i className={css.buffT}>{c.noHealRounds}</i>
         </span>
       ) : null}
       {c.broken > 0 ? (
         <span className={css.buff} data-buff="broken" data-debuff="1"
+          aria-label="破绽已成立"
           title={`破绽已成立 —— 它停 ${c.broken} 拍，这期间挨打 ×${TUNING.breakAmp}`}>
-          破绽成立<i className={css.buffT}>{c.broken}</i>
+          <span aria-hidden="true">✧</span><i className={css.buffT}>{c.broken}</i>
         </span>
       ) : null}
-      {c.buffs.map((b, i) => (
-        <span key={`${b.k}-${i}`} className={css.buff} data-buff={b.k} data-debuff={isDebuff(b.k) ? '1' : undefined}>
-          {label[b.k] ?? b.k}{b.v > 0 ? `+${Math.round(b.v * 100)}%` : ''}
-          <i className={css.buffT} title={`还剩 ${b.t} 拍`}>{b.t}</i>
+      {c.buffs.map((b, i) => {
+        const name = label[b.k] ?? b.k
+        const note = `${name}${b.v > 0 ? ` ${b.v > 0 ? '+' : ''}${Math.round(b.v * 100)}%` : ''} · 还剩 ${b.t} 拍`
+        return (
+          <span key={`${b.k}-${i}`} className={css.buff} data-buff={b.k}
+            data-debuff={isDebuff(b.k) ? '1' : undefined}
+            aria-label={note} title={note}>
+            <span aria-hidden="true">{BUFF_ICON[b.k] ?? '•'}</span>
+            <i className={css.buffT}>{b.t}</i>
+          </span>
+        )
+      })}
+      {c.taunt > 0 ? (
+        <span className={css.buff} data-buff="taunt" aria-label="引仇" title="引仇：这一段时间里它只盯一个人">
+          <span aria-hidden="true">◎</span>
         </span>
-      ))}
-      {c.taunt > 0 ? <span className={css.buff} data-buff="taunt">引仇</span> : null}
+      ) : null}
       {c.ward > 0 ? (
-        <span className={css.buff} data-buff="ward"
+        <span className={css.buff} data-buff="ward" aria-label="护持"
           title={`护持：接下来 ${c.ward} 次负面效果整条无效`}>
-          护持<i className={css.buffT}>{c.ward}</i>
+          <span aria-hidden="true">◈</span><i className={css.buffT}>{c.ward}</i>
         </span>
       ) : null}
       {c.charge > 1 ? (
-        <span className={css.buff} data-buff="charge"
+        <span className={css.buff} data-buff="charge" aria-label={`蓄力 ×${c.charge}`}
           title={`蓄力：下一手伤害 ×${c.charge}（挨到最大生命 10% 的一下即中断）`}>
-          蓄力 ×{c.charge}
+          <span aria-hidden="true">⚡</span><i className={css.buffT}>{c.charge}</i>
         </span>
       ) : null}
     </div>
@@ -2688,6 +2701,17 @@ function Foe({
         role={targetable ? 'button' : undefined}
         tabIndex={targetable ? 0 : undefined}
       >
+        {/* 敌卡内框：把「一枚纹章」摆成一张观测档案 —— 外框仍是可点的卡，
+            内框只做取景，角上留两笔短线。纯线条，不铺底、不发光。 */}
+        <span className={css.foeFrame} data-foe-frame data-intent={intent ? '1' : undefined} aria-hidden />
+        <span className={css.foeClass} data-foe-class title={c.cls}>{c.cls}</span>
+        <span
+          className={css.foeSlot}
+          data-foe-slot={c.tier ?? 'unit'}
+          data-boss={c.tier === 'boss' ? '1' : undefined}
+        >
+          {c.tier === 'boss' ? 'BOSS' : c.tier === 'elite' ? 'ELITE' : 'UNIT'}
+        </span>
         <span className="glyph" style={{ '--g': c.hue } as CSSProperties}>
           <span style={{ fontSize: 30 }}>{c.sigil}</span>
         </span>
@@ -3159,12 +3183,13 @@ function UltChant({ c }: { c: Combatant }) {
 /* ---------- 收场面板 ---------- */
 
 function Result({
-  rec, narrating, filed, st, onFile,
+  rec, narrating, filed, st, onFile, backLabel,
 }: {
   rec: BattleRecord | null
   narrating: boolean
   filed: boolean
   st: BattleState
+  backLabel?: string
   onFile: () => void
 }) {
   const win = st.phase === 'won'
@@ -3195,125 +3220,37 @@ function Result({
         </div>
       ) : (
         <div className={css.resultGain} data-battle-gain>
-          <span className="muted">没打过 —— 目标未清除，剧情不推进，本次不留档。</span>
+          <span className="muted">
+            {st.phase === 'fled'
+              ? `已撤出，目标未清除。${backLabel === '回到剧情' ? '回到舞台还能再战。' : '这一场没有归档。'}`
+              : `没打过，目标未清除。${backLabel === '回到剧情' ? '剧情不推进，回到舞台可以再战。' : '本次不留档。'}`}
+          </span>
         </div>
       )}
       <div className={css.resultBody} data-battle-narrative>
         {win ? rec.narrative : '小队退出交战区域，反现实反应仍在。重新观测后再来。'}
       </div>
       <button className="btn btn--primary" style={{ fontSize: 12 }} disabled={filed} onClick={onFile}>
-        {filed ? '已归档' : win ? '归档并返回任务板' : '返回任务板'}
+        {filed ? '已归档' : win ? `归档并${backLabel ?? '返回任务板'}` : backLabel ?? '返回任务板'}
       </button>
     </div>
   )
 }
 
 /* ============================================================
-   作战屏 · 选目标那一层（按场面现场生成）
+   作战屏 · 加载层
    ------------------------------------------------------------
-   推演通道可用时，按这一段的编号、地点、阶段、性质生成三位
-   对手；通道没配、超时或回的不是 JSON，就按同一套规则拼出后备阵容。
-   不止一位时先让玩家挑打谁；只有一位、或任务明写 forced（被袭击 /
-   伏击）时直接进战斗 —— 不是把入口藏起来，是那一条本来就没得选。
-   键盘：← → 挑，Z / Enter 开打；鼠标点哪一张就是哪一张。
+   敌阵按这一段的现场资料生成：一名首领带两名随从，不再给玩家挑。
+   回包之前只留一层薄薄的等待，Esc 或按钮都能退回。
    ============================================================ */
-function TargetPicker({
-  mission, pool, busy, note, onPick, onReroll, onExit,
-}: {
-  mission: Mission
-  pool: FoeTarget[]
-  busy: boolean
-  note: string
-  onPick: (t: FoeTarget) => void
-  onReroll: () => void
-  onExit: () => void
-}) {
-  const [idx, setIdx] = useState(0)
-  const n = pool.length
-  const i = Math.min(idx, Math.max(0, n - 1))
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!n) {
-        if (e.key === 'Escape') {
-          e.preventDefault()
-          onExit()
-        }
-        return
-      }
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-        e.preventDefault()
-        setIdx((v) => (v + n - 1) % n)
-      } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-        e.preventDefault()
-        setIdx((v) => (v + 1) % n)
-      } else if (e.key === 'z' || e.key === 'Z' || e.key === 'Enter') {
-        e.preventDefault()
-        const t = pool[i] ?? pool[0]
-        if (t) onPick(t)
-      } else if (e.key === 'Escape') {
-        e.preventDefault()
-        onExit()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [i, n, pool, onPick, onExit])
-
+function FoeLoading({ onExit }: { onExit: () => void }) {
   return createPortal(
-    <div
-      className={css.pickMask}
-      data-target-picker="1"
-      data-forced={mission.forced ? '1' : undefined}
-      data-target-loading={busy ? '1' : undefined}
-    >
-      <div className={css.pickCard} role="dialog" aria-label="选择交战目标">
-        <header className={css.pickHead}>
-          <span className="mono tiny">{mission.no} / S{mission.stage}</span>
-          <b>{mission.title}</b>
-          <span className="tiny muted">{mission.place}</span>
-        </header>
-        <p className={css.pickLead}>
-          {busy
-            ? '正在按这一段的现场资料生成对手…'
-            : '这些对手是按这一段的现场资料现生成的。挑一个打，不同的目标，难度与掉落都不一样。'}
-        </p>
-        <div className={css.pickList} role="listbox" aria-label="可遭遇的对手">
-          {busy && !n ? (
-            <div className={css.pickWait}>推演通道正在返回这一场的敌体。</div>
-          ) : null}
-          {pool.map((t, k) => (
-            <button
-              key={t.key}
-              type="button"
-              role="option"
-              aria-selected={k === i}
-              className={css.pickRow}
-              data-target-option={t.key}
-              data-boss-id={t.bossId}
-              data-focus={k === i ? '1' : undefined}
-              onMouseEnter={() => setIdx(k)}
-              onClick={() => onPick(t)}
-            >
-              <span className={css.pickSigil}>{t.name.slice(0, 1)}</span>
-              <span className={css.pickBody}>
-                <b>{t.name}</b>
-                <em>来源 · {t.origin}</em>
-                <span>{t.why}</span>
-                {t.variant ? <i>变体 · {t.variant.label}</i> : null}
-              </span>
-              <span className={css.pickStage}>S{t.stage}</span>
-            </button>
-          ))}
-        </div>
-        {note ? <p className={css.pickNote} data-target-note>{note}</p> : null}
+    <div className={css.pickMask} data-target-picker="1" data-target-loading="1">
+      <div className={css.pickCard} role="status" aria-live="polite">
+        <p className={css.pickLead}>正在按这一段的现场资料排敌阵…</p>
         <footer className={css.pickFoot}>
-          <span className={css.kbdHint}>{n ? '← → 挑 · Z 开打' : 'Esc 撤出'}</span>
+          <span className={css.kbdHint}>Esc 撤出</span>
           <span className={css.pickActions}>
-            {!busy && n ? (
-              <button className="btn btn--ghost" style={{ fontSize: 12 }} data-target-reroll onClick={onReroll}>
-                换一批
-              </button>
-            ) : null}
             <button className="btn btn--ghost" style={{ fontSize: 12 }} onClick={onExit}>
               <ArrowLeft size={13} /> 撤出
             </button>
@@ -3328,61 +3265,35 @@ function TargetPicker({
 /**
  * 作战屏入口。
  *
- * 对手按这一段的编号、地点、阶段、性质现场生成，不再从原文的具名
- * 对手里挑。挑中的那一位以 target 传进 BattleField → createBattle → enemiesOf；
- * 三位同行者按同一套规则各算一套数值，模型只给偏置，改不动平衡。
+ * 敌阵按这一段的编号、地点、阶段、性质现场生成：一名首领带两名随从，
+ * 不再让玩家挑。整阵以 target 传进 BattleField → createBattle → enemiesOf；
+ * 三具各算一套数值，模型只给偏置，改不动平衡。
  */
 export function Battle(props: Props) {
   const mission = props.mission
   const progress = props.progress
-  const [pool, setPool] = useState<FoeTarget[] | null>(null)
   const [pick, setPick] = useState<FoeTarget | null>(null)
-  const [busy, setBusy] = useState(true)
-  const [note, setNote] = useState('')
-  const [nonce, setNonce] = useState(0)
   const exit = useCallback(() => props.onExit(props.stamina.cur, props.equip), [props])
 
   useEffect(() => {
     let alive = true
-    setBusy(true)
-    setPool(null)
-    setNote('')
+    setPick(null)
     void (async () => {
       const cfg = await loadProfile('main').catch(() => null)
       if (!alive) return
       let list: FoeTarget[]
       if (!cfg || !isReady(cfg)) {
         list = fallbackFoePool(mission, progress)
-        if (alive) setNote('推演通道未配置，这一组对手按现场资料拼成。')
       } else {
         list = await generateFoePool(mission, progress, cfg)
         if (!list.length) list = fallbackFoePool(mission, progress)
       }
       if (!alive) return
-      setPool(list)
-      setBusy(false)
-      if (mission.forced || list.length <= 1) setPick(list[0] ?? null)
+      setPick(list[0] ?? null)
     })()
     return () => { alive = false }
-  }, [mission, progress, nonce])
-
-  const reroll = useCallback(() => {
-    setPick(null)
-    setPool(null)
-    setNote('')
-    setNonce((v) => v + 1)
-  }, [])
+  }, [mission, progress])
 
   if (pick) return <BattleField key={pick.key} {...props} target={pick} />
-  return (
-    <TargetPicker
-      mission={mission}
-      pool={pool ?? []}
-      busy={busy}
-      note={note}
-      onPick={setPick}
-      onReroll={reroll}
-      onExit={exit}
-    />
-  )
+  return <FoeLoading onExit={exit} />
 }

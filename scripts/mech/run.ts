@@ -453,7 +453,7 @@ export function run(): MechReport {
        场上一枚 buff 都没有时整行直接不渲染，标签再对也出不来）。 */
     ok('破绽尽碎（屏上）：战斗盘另长一枚标签，且提前 return 也把它算进「有东西可显示」',
       /data-buff="guard-clear"/.test(btlGer)
-      && btlGer.includes('破绽尽碎<i className={css.buffT}>')
+      && btlGer.includes('破绽尽碎：整层')
       && /!guard && !c\.broken && !c\.guardMend/.test(btlGer),
       'BuffTags 里挂着 data-buff="guard-clear"（带轴名），提前 return 那一串认 guardMend')
 
@@ -651,7 +651,7 @@ export function run(): MechReport {
       effectLineOf(banSk).includes('禁疗'), effectLineOf(banSk))
     ok('禁疗（屏上）：战斗盘另长一枚标签，且提前 return 也把它算进「有东西可显示」',
       /data-buff="no-heal"/.test(btlGer)
-      && btlGer.includes('禁疗<i className={css.buffT}>')
+      && btlGer.includes('禁疗：这一整个回合')
       && btlGer.includes('&& !c.noHealRounds && !c.ward'),
       'BuffTags 里挂着 data-buff="no-heal"，提前 return 那一串认 noHealRounds')
     /* 详情面板那一行：既是「它会回血」的说明书，也是「正被封着」的读数 ——

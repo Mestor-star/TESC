@@ -1245,7 +1245,7 @@ export function Archive({ onShowNew }: { onShowNew?: () => void } = {}) {
             <div className={css.opGlyph}>{name.slice(0, 1).toUpperCase()}</div>
           )}
           <div className={css.opBannerMain}>
-            <h2>言万心叶 <em>（你 · 操作员本人）</em></h2>
+            <h2>言万心叶 <em>（操作员本人）</em></h2>
             <div className={css.opArcLine} data-op-arc={opArc.at}>
               <span className={css.opArcVol}>{opArc.vol}</span>
               <b>{opArc.title}</b>

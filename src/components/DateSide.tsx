@@ -174,7 +174,7 @@ export function DateSide({ rv }: { rv: Rendezvous }) {
           </dd>
           <dt>同场</dt>
           <dd data-date-scene-party={(rv.party ?? []).join(',')}>
-            {partyNames.length ? partyNames.join('、') : '只有你们两个'}
+            {partyNames.length ? partyNames.join('、') : '只有两位'}
           </dd>
         </dl>
       </div>

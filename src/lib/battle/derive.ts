@@ -1018,7 +1018,10 @@ const SUMMON_MOVE: FoeSkill = {
  * 那一条已经在血量的马拉松里被算过一遍了（见 tuning 的 enemyAtkPerStage）。
  */
 export function enemiesOf(m: Mission, progress = 0, target?: FoeTarget): Combatant[] {
-  const count = m.stage >= 5 ? 3 : 1
+  /* 现场生成的一阵是「一首领 + 两随从」：低危险度只让首领上场，
+     危险度到 5 才把两名随从一起摆出来 —— 整阵一起上会把低阶战斗抬成三倍难度。
+     没有生成结果（平衡脚本 / 旧入口）时沿用旧口径。 */
+  const count = m.stage >= 5 ? (target?.pack?.length ?? 3) : 1
   const seed: FoeSeed = {
     missionId: m.id, nature: m.nature, place: m.place, stage: m.stage, progress,
     // 只站一只的时候不挂「甲」—— 甲乙丙丁是拿来分彼此的，只有一只就没得分
