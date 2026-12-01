@@ -54,6 +54,10 @@ export interface NamedBoss {
   cls: string
   /** 一行：他为什么站在这里 */
   trait: string
+  /** 这一场里的形态（现场生成的敌体才有） */
+  look?: string
+  /** 破法或短板（现场生成的敌体才有） */
+  weak?: string
   /** 危险度之外的额外血量倍数（1 = 就是一个标准首领） */
   hpMul: number
   /** 现场生成的同行者：牌子挂名，但不按「认得出的那位」算（不触发形态链、不抢终结技） */

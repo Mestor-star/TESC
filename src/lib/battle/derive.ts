@@ -1157,6 +1157,9 @@ function buildFoe(seed: FoeSeed, i: number, tier: Combatant['tier'], named?: Nam
          所以这个占位不会给杂兵换来任何东西（`dutyOf` 自己的兜底另算，见那一行）。 */
       duty: named?.duty ?? '主音',
       trait: named?.trait ?? nature,
+      ...(named?.look ? { look: named.look } : {}),
+      ...(named?.weak ? { weak: named.weak } : {}),
+      ...(named?.from ? { from: named.from } : {}),
       tier,
       // 认人用：场上的 id 只有位次，认不出档案里是谁（见 Combatant.namedId）
       namedId: named?.anonymous ? undefined : named?.id,

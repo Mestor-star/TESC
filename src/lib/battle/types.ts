@@ -720,6 +720,12 @@ export interface Combatant {
   duty: DutyId
   /** 专属机制（被动）一句话 */
   trait?: string
+  /** 这一场里的形态（现场生成的敌体才有） */
+  look?: string
+  /** 破法或短板（现场生成的敌体才有） */
+  weak?: string
+  /** 来历（现场生成时由设定摘录合成；指名首领写自己的出处） */
+  from?: string
   /** 敌阵里的头目档：每场至少一个 —— 低危是精英，危险度到顶换成首领（Boss）。
       我方不带这个字段（谁强谁弱写在名册的五轴上，不靠贴标签）。 */
   tier?: 'elite' | 'boss'
@@ -1351,6 +1357,10 @@ export interface GenFoe {
   hue: string
   /** 为什么站在这一场 */
   why: string
+  /** 这一场里的形态（外貌、材质、轮廓；一行，不写比喻） */
+  look?: string
+  /** 破法或短板（先打哪里、怕什么；一行） */
+  weak?: string
   /** 生成来源（模型 / 作战系统后备） */
   origin: string
   /** 血量偏置（0.85~1.2），最终还要乘档位与时期 */

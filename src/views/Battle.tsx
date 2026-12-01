@@ -2808,7 +2808,8 @@ function Foe({
    原先放不下的：它从原文哪一段来、怕哪条轴、手里有哪几手、出手时说什么。
 
    写进这一页的每一个字都从敌体自己身上与 bosses.ts 取，不另编：
-   没有档案的那种（现推的观测体）就照实说没有档案。 */
+   现场生成的那几种，来历、形态与破法由生成时那份设定摘录收口；
+   连设定都没有的，就照实说没有档案。 */
 
 const AXIS_LABEL: Record<string, string> = {
   破坏力: '破坏力', 敏捷度: '敏捷度', 物理抗性: '物理抗性',
@@ -2822,9 +2823,12 @@ function FoeInfoPanel({ c, onClose }: { c: Combatant; onClose: () => void }) {
     ['性质', [c.cls, ...c.tags].filter(Boolean).join(' · ') || '未分类'],
     /* 来历：有档案的指名首领写他站这一场的出处（bosses.ts 的 from，取自原文）；
        没有档案的就是这一场现推的观测体 —— 照实说，不给他编一份履历。 */
-    ['来历', nb
-      ? nb.from
-      : `观测体 · 按这一场的地点 R 值与危险度现推的通用件${c.note ? `（${c.note}）` : ''}`],
+    ['来历', c.from
+      ?? (nb
+        ? nb.from
+        : `观测体 · 按这一场的地点 R 值与危险度现推的通用件${c.note ? `（${c.note}）` : ''}`)],
+    ...(c.look ? [['形态', c.look] as [string, string]] : []),
+    ...(c.weak ? [['破法', c.weak] as [string, string]] : []),
     ['当前', `${c.hp} / ${c.hpMax} 生命　·　节拍 ${c.tempo} / ${c.tempoMax}　·　${tier}`],
   ]
   if (c.trait) rows.push(['机制', c.trait])
@@ -3279,13 +3283,17 @@ export function Battle(props: Props) {
     let alive = true
     setPick(null)
     void (async () => {
-      const cfg = await loadProfile('main').catch(() => null)
+      const [cfg, alt] = await Promise.all([
+        loadProfile('main').catch(() => null),
+        loadProfile('sms').catch(() => null),
+      ])
       if (!alive) return
       let list: FoeTarget[]
       if (!cfg || !isReady(cfg)) {
         list = fallbackFoePool(mission, progress)
       } else {
-        list = await generateFoePool(mission, progress, cfg)
+        // 两趟可以走两条通道：主线写敌体，角色短信那条若另有模型，就借它写技能。
+        list = await generateFoePool(mission, progress, cfg, alt)
         if (!list.length) list = fallbackFoePool(mission, progress)
       }
       if (!alive) return

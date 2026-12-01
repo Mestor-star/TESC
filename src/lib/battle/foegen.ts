@@ -139,6 +139,8 @@ export function packBossOf(t: FoeTarget, i: number): NamedBoss | undefined {
     hue: g.hue,
     cls: g.cls,
     trait: g.trait,
+    ...(g.look ? { look: g.look } : {}),
+    ...(g.weak ? { weak: g.weak } : {}),
     hpMul: (targetHp / TUNING.bossHpMul) * pf * g.hpBias,
     axes,
     skills: g.skills,
