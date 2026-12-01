@@ -812,7 +812,7 @@ export function Plot() {
   const stageOptions = useMemo(() => {
     const last = activeLog[activeLog.length - 1]
     const ops = last?.meta?.options
-    return last?.from === 'them' && ops && ops.length ? ops : []
+    return last?.from === 'them' && ops && ops.length ? ops.slice(0, 3) : []
   }, [activeLog])
   /* 「加载更早」的窗口：只渲染最近 shown 条（消息本身、顺序、落盘全不变） */
   const shownStart = Math.max(0, activeLog.length - shown)

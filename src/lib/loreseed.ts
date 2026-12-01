@@ -137,11 +137,27 @@ function thirdPerson(text: string): string {
 
 /* ---------- 世界书：角色档案 ---------- */
 
-/** 人物卡的一节原文摘录：只取前几行，把「你」折算成操作员（第三人称）。 */
-function personaText(id: string, title: string, max: number): string {
+/** 词条有字数预算：一句原文只留最像这个人的前半段，别把整段考据塞进一条。 */
+function clipText(text: string, max = 90): string {
+  const t = (text ?? '').trim()
+  if (!t) return ''
+  if (t.length <= max) return t
+  const cut = t.slice(0, max)
+  const p = Math.max(cut.lastIndexOf('。'), cut.lastIndexOf('；'), cut.lastIndexOf('，'))
+  return (p > max * 0.5 ? cut.slice(0, p) : cut) + '…'
+}
+
+/** 人物卡单行：只取该节第一句。 */
+function personaLine(id: string, title: string, max = 90): string {
   const sec = personaCardOf(id)?.sections.find((s) => s.title === title)
   if (!sec || !sec.lines.length) return ''
-  return sec.lines.slice(0, max).map(thirdPerson).join('')
+  return clipText(thirdPerson(sec.lines[0]), max)
+}
+
+/** 一层小标题 + 若干「字段：值」行；空层整段略去。 */
+function castSection(title: string, lines: Array<string | undefined | false>): string {
+  const body = lines.map((x) => (x ?? '').toString().trim()).filter(Boolean)
+  return body.length ? '【' + title + '】\n' + body.join('\n') : ''
 }
 
 /** 登场者的出处：page 里已经带了卷次（「第2卷 · 卷首彩页」）就不再重复卷号。 */
@@ -172,10 +188,10 @@ interface CastDossier {
   firstSeen?: string
 }
 
-/**
- * 角色与登场者共用的一副档案表：设定（身份、武装、能力、打法、战技）在前，
- * 性格与关系是**整理过的档案写法**（data/dossiers.ts），不整段搬原文。
- * 原文只留两处：说话方式的短引文、代表台词；外貌与雷区各取一行。
+/*
+ * 角色与登场者共用一份「分层人物卡」：基础 / 调色盘 / 语料 / 关系与战斗。
+ * 设定与关系以 data/dossiers.ts、data/roster.ts 的整理稿为准；原文只留短引文、
+ * 代表台词、外貌与雷区各一行。每层只写这个人此刻已经成立的部分，不编未观测后文。
  */
 function castContent(o: CastDossier): string {
   const dos = DOSSIER[o.id]
@@ -184,35 +200,50 @@ function castContent(o: CastDossier): string {
   const main = arms[0]
   const trait = SIDE_TRAIT[o.id]
   const armor = arms.length
-    ? arms.map((a) => `${a.kind}「${a.name}」`).join('、')
+    ? arms.map((a) => a.kind + '「' + a.name + '」').join('、')
     : trait
-  const power = main ? main.power : (role?.trait ?? '')
-  const rows: Array<[string, string | undefined | false]> = [
-    [o.nameLabel, o.name],
-    [o.aliasLabel, o.alias],
-    ['身份', [o.role, o.epithet].filter(Boolean).join(' · ')],
-    ['所属', o.division],
-    ['委员会排名', COMMITTEE_RANK[o.id]],
-    ['首次登场', o.firstSeen],
-    ['终末 · 武装', o.scar ?? trait],
-    ['终末潜力', o.potential ?? SIDE_POTENTIAL[o.id]],
-    ['性格', dos?.persona],
-    ['说话方式（原文）', personaText(o.id, '说话方式', 2) || personaText(o.id, '代表台词', 1)],
-    ['关系', dos?.relations.join('；')],
-    ['武装', armor],
-    ['本相', main?.phrase],
-    ['能力', power],
-    ['到达点', main?.awakened],
-    ['战斗方式', role ? [role.cls, role.duty].filter(Boolean).join(' · ') : ''],
-    ['打法', role?.sub],
-    ['机制', main ? role?.trait : ''],
-    ['战技', role?.skills.map((s) => s.name).join('、')],
-    ['外貌（原文）', personaText(o.id, '外貌', 1)],
-    ['禁忌 · 雷区（原文）', personaText(o.id, '禁忌 · 雷区', 1)],
-    ['代表台词（逐字）', o.quote ? `「${o.quote}」` : personaText(o.id, '代表台词', 1)],
-    ['档案', o.bio ? thirdPerson(o.bio) : ''],
+  const called = (SPEAKER_NAMES[o.id] ?? []).filter((n) => n !== o.name).slice(0, 4)
+  const quote = o.quote ? '「' + o.quote + '」' : personaLine(o.id, '代表台词', 60)
+  const battle = [
+    main?.phrase ? '本相：' + clipText(main.phrase, 50) : '',
+    main?.awakened ? '到达点：' + clipText(main.awakened, 50) : '',
+    role ? '战斗方式：' + [role.cls, role.duty].filter(Boolean).join(' · ') : '',
+    role?.sub ? '打法：' + clipText(role.sub, 50) : '',
+    role?.skills.length ? '战技：' + clipText(role.skills.map((s) => s.name).join('、'), 40) : '',
   ]
-  return [spec(rows), BOUNDARY].filter(Boolean).join('\n')
+  return [
+    castSection('基础', [
+      spec([
+        [o.nameLabel, o.name],
+        [o.aliasLabel, o.alias],
+        ['身份', [o.role, o.epithet].filter(Boolean).join(' · ')],
+        ['所属', o.division],
+        ['委员会排名', COMMITTEE_RANK[o.id]],
+        ['首次登场', o.firstSeen],
+        ['终末 · 武装', o.scar ?? trait],
+        ['终末潜力', o.potential ?? SIDE_POTENTIAL[o.id]],
+      ]),
+      o.bio ? '档案：' + clipText(thirdPerson(o.bio), 70) : '',
+    ]),
+    castSection('调色盘', [
+      dos?.persona ? '性格：' + clipText(dos.persona, 90) : '',
+      personaLine(o.id, '说话方式', 70) ? '说话：' + personaLine(o.id, '说话方式', 70) : '',
+      personaLine(o.id, '日常一面', 70) ? '日常：' + personaLine(o.id, '日常一面', 70) : '',
+      personaLine(o.id, '外貌', 70) ? '外貌：' + personaLine(o.id, '外貌', 70) : '',
+      personaLine(o.id, '禁忌 · 雷区', 70) ? '禁忌：' + personaLine(o.id, '禁忌 · 雷区', 70) : '',
+    ]),
+    castSection('语料', [
+      quote ? '代表台词：' + quote : '',
+      called.length ? '称呼：' + called.join(' / ') : '',
+      armor ? '武装：' + clipText(armor, 70) : '',
+    ]),
+    castSection('关系与战斗', [
+      dos?.relations.length ? '关系：' + clipText(dos.relations.map((r) => r.replace(/[。；]+$/, '')).join('；'), 75) : '',
+      main?.power ? '能力：' + clipText(main.power, 45) : '',
+      ...battle,
+    ]),
+    BOUNDARY,
+  ].filter(Boolean).join('\n')
 }
 
 function charEntry(c: Character): LorebookEntry {
@@ -235,8 +266,9 @@ function buildCharBook(): Lorebook {
   return book(
     'book-canon-char',
     '角色档案',
-    '角色档案：身份、所属、委员会排名、终末与武装、能力与到达点、战斗方式与战技；'
-      + '性格与关系按档案写法整理，原文只保留说话方式的短引文与代表台词；主役与登场者同册。'
+    '角色档案：分层人物卡——基础（身份／所属／排名／终末与潜力）、调色盘（性格／说话／日常／外貌／雷区）、'
+      + '语料（代表台词／称呼／武装）、关系与战斗（关系／能力／本相／到达点／打法／战技）。'
+      + '性格与关系按档案写法整理，原文只保留短引文与代表台词；主役与登场者同册。'
       + '命中人名／称号即注入。条目只写已确认的设定，不含未观测后文。',
     [...CHARACTERS.map(charEntry), ...SIDECAST.map(sidecastEntry)],
   )
@@ -597,8 +629,13 @@ export const OBSOLETE_CANON_IDS = ['book-canon-sidecast']
  *              原文只留说话方式的短引文、代表台词，以及外貌／雷区各一行。
  *              每条在注入时还会补一行「此刻（本档）」—— 羁绊、关系档、称呼、行为偏移
  *              取自当前存档（lib/liverelation.ts），旧稿那份静态关系从此只是底账。
+ *   v17 → v18 = 关键词补全：角色条目带上所属与「终末 · 武装」，登场者带上身份；
+ *              并把每个人的称呼变体并进命中词，正文里叫小名也能命中。
+ *   v18 → v19 = 角色条目改成分层人物卡（基础／调色盘／语料／关系与战斗）：
+ *              性格、说话、日常、外貌、雷区各取一句，代表台词与称呼单列，
+ *              关系与战斗另起一层；每层都有字数上限，短条目也能完整带着。
  */
-export const CANON_SEED_VERSION = 18
+export const CANON_SEED_VERSION = 19
 
 /** 种子内容签名：库 id + 词条数（用于决定是否重播） */
 export const CANON_SEED_KEY = 'zts-lore-seed-v1'

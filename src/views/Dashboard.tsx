@@ -5,7 +5,7 @@
  * 右侧动作不是一排按钮：它们全部锚在同一个点上，指针靠近才散开（位移 + 缩放 + 去模糊，
  * 逐项延迟），离开 280ms 收回去 —— 打开方式照主人给的参考稿，外观仍走本仓的浅色终端。
  *
- * 立绘不是换人键：指针移上去，她说一句自己的话；点一下，摊开她登记过的全部台词。
+ * 立绘不是换人键：点一下，摊开她登记过的全部台词；不悬停预演，也不给选中高亮。
  * 话取自人物卡与档案里的原文台词，各人有各人的口吻。换人走左下角那一枚。
  * 操作员本人不上看板 —— 他要说话，去剧情里说。
  */
@@ -71,57 +71,10 @@ export function Dashboard() {
     try { localStorage.setItem(HUB_KEY, next) } catch { /* 无痕模式记不住，这一趟照换 */ }
   }
 
-  /* 立绘说话：悬停一句，点一下再说一句 */
+  /* 点立绘：摊开这个人登记过的全部台词，不选、不高亮 */
   const lines = HUB_LINES[cur] ?? []
-  /* 悬停从最短的一句起排，连续移上去会顺着往下换 —— 同一个人也不会只剩一句 */
-  const hoverOrder = useMemo(() => [...lines].sort((a, b) => a.length - b.length), [lines])
-  const [say, setSay] = useState<{ text: string; key: number } | null>(null)
   const [linesOpen, setLinesOpen] = useState(false)
-  const [linePick, setLinePick] = useState(0)
-  const hoverIdx = useRef(0)
-  const sayKey = useRef(0)
-  const sayTimer = useRef<number | null>(null)
-  const holdUntil = useRef(0)
-  useEffect(() => {
-    setSay(null)
-    setLinesOpen(false)
-    setLinePick(0)
-    hoverIdx.current = 0
-    holdUntil.current = 0
-    if (sayTimer.current) { window.clearTimeout(sayTimer.current); sayTimer.current = null }
-  }, [cur])
-  useEffect(() => () => { if (sayTimer.current) window.clearTimeout(sayTimer.current) }, [])
-
-  const showSay = (text: string, hold = 0) => {
-    sayKey.current += 1
-    setSay({ text, key: sayKey.current })
-    if (sayTimer.current) { window.clearTimeout(sayTimer.current); sayTimer.current = null }
-    if (hold) {
-      holdUntil.current = Date.now() + hold
-      sayTimer.current = window.setTimeout(() => setSay(null), hold)
-    } else {
-      holdUntil.current = 0
-    }
-  }
-
-  const enterPortrait = () => {
-    if (linesOpen) return
-    if (!hoverOrder.length) { showSay('……'); return }
-    showSay(hoverOrder[hoverIdx.current % hoverOrder.length])
-    hoverIdx.current += 1
-  }
-
-  const leavePortrait = () => {
-    if (Date.now() < holdUntil.current) return
-    if (sayTimer.current) window.clearTimeout(sayTimer.current)
-    sayTimer.current = window.setTimeout(() => setSay(null), 220)
-  }
-
-  const speak = () => {
-    setSay(null)
-    setLinesOpen((v) => !v)
-    setLinePick(0)
-  }
+  useEffect(() => { setLinesOpen(false) }, [cur])
 
   useEffect(() => {
     if (!linesOpen) return
@@ -155,11 +108,7 @@ export function Dashboard() {
         <button
           type="button"
           className={css.portrait}
-          onClick={speak}
-          onPointerEnter={enterPortrait}
-          onPointerLeave={leavePortrait}
-          onFocus={enterPortrait}
-          onBlur={leavePortrait}
+          onClick={() => setLinesOpen((v) => !v)}
           data-hub-portrait
           aria-label={'当前看板 · ' + name + '（点一下看台词）'}
           title={name}
@@ -191,24 +140,12 @@ export function Dashboard() {
           </div>
           <div className={css.linesList}>
             {lines.length ? lines.map((text, i) => (
-              <button
-                key={text + i}
-                type="button"
-                className={css.lineBtn + (i === linePick ? ' ' + css.lineBtnOn : '')}
-                data-hub-line={i}
-                aria-pressed={i === linePick}
-                onClick={() => setLinePick(i)}
-              >
+              <div key={text + i} className={css.lineItem} data-hub-line={i}>
                 <span className={css.lineNo}>{String(i + 1).padStart(2, '0')}</span>
                 <span>{text}</span>
-              </button>
+              </div>
             )) : <p className={css.linesEmpty}>这位还没有登记台词。</p>}
           </div>
-        </div>
-      ) : say ? (
-        <div className={css.say} data-hub-say aria-live="polite" key={say.key}>
-          <b className={css.sayName}>{name}</b>
-          <span className={css.sayText}>{say.text}</span>
         </div>
       ) : null}
 

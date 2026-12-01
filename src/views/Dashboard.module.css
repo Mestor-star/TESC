@@ -70,8 +70,6 @@
   transition: transform 600ms var(--ease-out);
 }
 
-.portrait:hover .shot { transform: translateX(-50%) scale(1.012); }
-
 .sigil {
   position: absolute;
   inset: 0;
@@ -125,41 +123,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 立绘说的话 ─────────────────────────────────────── */
-.say {
-  position: absolute;
-  left: 3vw;
-  bottom: 76px;
-  z-index: 4;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  max-width: min(34vw, 360px);
-  padding: 11px 14px 12px;
-  border: 1px solid var(--line-2);
-  background: var(--bg-1);
-  animation: sayIn 220ms var(--ease-out) both;
-}
-
-@keyframes sayIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
-}
-
-.sayName {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 400;
-  letter-spacing: 0.18em;
-  color: var(--steel-deep);
-}
-
-.sayText {
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--ink);
-}
-
 /* ── 点立绘：摊开这个人的台词 ───────────────────────── */
 .lines {
   position: absolute;
@@ -205,24 +168,16 @@
 }
 .linesClose:hover { border-color: var(--line-2); color: var(--ink); }
 .linesList { min-height: 0; overflow-y: auto; }
-.lineBtn {
-  width: 100%;
+.lineItem {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
   gap: 8px;
   padding: 9px 12px;
-  border: 0;
-  border-left: 2px solid transparent;
   border-bottom: 1px solid var(--line);
-  background: transparent;
   color: var(--ink);
-  text-align: left;
   font-size: 13.5px;
   line-height: 1.7;
-  cursor: pointer;
 }
-.lineBtn:hover { background: var(--bg-2); }
-.lineBtnOn { border-left-color: var(--steel); background: var(--bg-2); }
 .lineNo { padding-top: 2px; font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); }
 .linesEmpty { margin: 0; padding: 18px 12px; font-size: 12.5px; line-height: 1.7; color: var(--ink-faint); }
 
@@ -400,14 +355,6 @@
   .action .zh,
   .action.prime .zh { font-size: 20px; letter-spacing: 0.12em; }
   .num { display: none; }
-  /* 手机档：话排在立绘与动作之间，不压住按钮，也不挂在底条上 */
-  .say {
-    position: static;
-    order: 1;
-    width: calc(100% - 36px);
-    max-width: none;
-    margin: 10px 18px 0;
-  }
   .lines {
     position: static;
     order: 1;
@@ -420,5 +367,4 @@
 @media (prefers-reduced-motion: reduce) {
   .action { transition-duration: 1ms; transition-delay: 0ms; }
   .shot { transition: none; }
-  .say { animation: none; }
 }

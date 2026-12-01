@@ -5338,8 +5338,9 @@ export function run(): MechReport {
       withWill.includes('七比三分') && withWill.includes('七分给')
       && withWill.includes('三分留给') && withWill.includes('情节顺序'),
       `「七比三」在大纲/细则/走向/落点与最末一节共出现 ${n733} 次`)
-    ok('详纲：相合时照原文案（逐字 · 不改写不润色不续写）',
-      withWill.includes('· 相合 —— 照**原文案**写') && withWill.includes('逐字，不改写、不润色、不续写'),
+    ok('详纲：相合时照原著走向与人物口径写（不逐字照搬）',
+      withWill.includes('· 相合 —— 照**原著走向与人物口径**写') && withWill.includes('不照抄原文')
+      && withWill.includes('连续七个字以上与原文相同就重写'),
       '')
     ok('详纲：这条规矩在读到大纲之前就已写明（不能只在最末一节才冒出来）',
       n733 >= 4, `全文出现 ${n733} 次`)

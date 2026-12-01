@@ -174,6 +174,14 @@ function offlineBeats(raw: string): Beat[] {
   return out
 }
 
+const OPTION_KINDS = ['说', '做', '闹'] as const
+
+/** 模型的选项偶尔自带「说：」「[做]」一类前缀；上屏与回传都只取正文。 */
+function optionBody(op: string): string {
+  const s = op.replace(/^\s*[【\[(（]?\s*(?:说|做|闹|说话|动作|搞笑)\s*[】\])）]?\s*[：:｜|]\s*/, '').trim()
+  return s || op.trim()
+}
+
 export function PlotStage(props: PlotStageProps) {
   const {
     ev, total, done, recordCount, lane, onLane, log, past, liveText, busy, mode, ready, cfgLoaded,
@@ -224,7 +232,10 @@ export function PlotStage(props: PlotStageProps) {
     ? (personOf(cur.who ?? '')?.name ?? VOICE_ONLY.find((p) => p.id === cur.who)?.name ?? '在场者')
     : '旁白') : ''
   const atEnd = beats.length > 0 && idx >= beats.length - 1
-  const optionsHere = mode === 'online' && atEnd && options.length > 0 && !busy
+  const shownOptions = options.slice(0, 3)
+  const optionsHere = mode === 'online' && atEnd && shownOptions.length > 0 && !busy
+  /* 选项换了一批时 sel 可能还停在旧的自定义位；越界就落回第一条。 */
+  const activeSel = sel >= 0 && sel <= shownOptions.length ? sel : 0
   const evId = ev?.id ?? ''
   const concludedHere = !!concluded && concluded.evId === evId
   const pendingHere = !!pendingBattle && pendingBattle.evId === evId
@@ -250,6 +261,43 @@ export function PlotStage(props: PlotStageProps) {
     return beats.flatMap((b, i) => (b.kind === 'say' && b.who === castOpen ? [{ beat: b, i }] : []))
   }, [beats, castOpen])
   const castPerson = castOpen ? speakerOf(castOpen) : undefined
+
+  /* 离线没有 AI 生成的分支：把原文里现成的台词/接续摘成三段落点，
+     点一段只是跳回原文，不新增分支、不改写原文。 */
+  const canonChoices = useMemo(() => {
+    if (mode !== 'offline' || !atEnd || freeEvent || beats.length < 2) return []
+    const out: Array<{ text: string; label: string; at: number }> = []
+    const push = (text: string, label: string, at: number) => {
+      const s = text.trim()
+      if (s.length < 4 || at < 0 || out.some((x) => x.text === s || x.at === at)) return
+      out.push({ text: s, label, at })
+    }
+    for (const line of ev?.script ?? []) {
+      const s = line.text.trim()
+      if (s.length < 4) continue
+      const at = beats.findIndex((b) => b.text.includes(s) || s.includes(b.text))
+      const label = line.who === 'you'
+        ? opName
+        : line.who === 'narration'
+          ? '旁白'
+          : (line.speaker ?? speakerOf(line.who)?.name ?? '原著')
+      push(s, label, at)
+      if (out.length >= 3) break
+    }
+    if (out.length < 3) {
+      for (let i = beats.length - 1; i >= 0 && out.length < 3; i -= 1) {
+        const b = beats[i]!
+        if (b.kind === 'narration') continue
+        push(b.text, b.kind === 'you' ? opName : (speakerOf(b.who ?? '')?.name ?? '原著'), i)
+      }
+    }
+    if (out.length < 3) {
+      for (let i = beats.length - 1; i >= 0 && out.length < 3; i -= 1) {
+        push(beats[i]!.text, '旁白', i)
+      }
+    }
+    return out.slice(0, 3)
+  }, [mode, atEnd, freeEvent, beats, ev?.script, opName])
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -341,12 +389,14 @@ export function PlotStage(props: PlotStageProps) {
       if (e.key === 'h' || e.key === 'H') { setHidden(true); return }
       if (e.key === 'a' || e.key === 'A') { setAuto((v) => !v); return }
       if (optionsHere) {
-        if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(options.length - 1, s + 1)); return }
+        const max = shownOptions.length
+        if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(max, s + 1)); return }
         if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); return }
         if (e.key === 'z' || e.key === 'Z' || e.key === 'Enter') {
           e.preventDefault()
-          const op = options[Math.min(sel, options.length - 1)]
-          if (op) onPickOption(op)
+          if (sel >= max) { inputRef.current?.focus(); return }
+          const op = shownOptions[sel]
+          if (op) onPickOption(optionBody(op))
           return
         }
       }
@@ -357,7 +407,7 @@ export function PlotStage(props: PlotStageProps) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [cgView, cgOpen, history, menu, castOpen, hidden, optionsHere, options, sel, go, onPickOption, onExit])
+  }, [cgView, cgOpen, history, menu, castOpen, hidden, optionsHere, shownOptions, sel, go, onPickOption, onExit])
 
   /* CG 鉴赏：只在打开时探一次；探不到就空着，不拿立绘冒充 CG。 */
   useEffect(() => {
@@ -557,21 +607,54 @@ export function PlotStage(props: PlotStageProps) {
                   </div>
                 ) : null}
 
-                {optionsHere ? (
-                  <div className={css.options} data-vn-options>
-                    {options.map((op, i) => (
+                {mode === 'offline' && canonChoices.length ? (
+                  <div className={css.canonOptions} data-vn-canon-options>
+                    <div className={css.canonHead}>
+                      <b>原著可选段落</b>
+                      <span>只跳读，不新增分支</span>
+                    </div>
+                    {canonChoices.map((c, i) => (
                       <button
-                        key={op + i}
-                        className={cx(css.opt, i === sel && css.optOn)}
-                        data-vn-opt={i}
-                        data-vn-opt-on={i === sel ? '1' : '0'}
-                        onMouseEnter={() => setSel(i)}
-                        onClick={() => onPickOption(op)}
+                        key={c.at + ':' + c.text}
+                        className={css.canonOpt}
+                        data-vn-canon-opt={i}
+                        onClick={() => { setIdx(c.at); setShown(beats[c.at]?.text.length ?? 0) }}
                       >
                         <span className={css.optNo}>{String(i + 1).padStart(2, '0')}</span>
-                        <span>{op}</span>
+                        <span className={css.canonWho}>{c.label}</span>
+                        <span className={css.canonText}>{c.text.length > 64 ? c.text.slice(0, 64) + '…' : c.text}</span>
                       </button>
                     ))}
+                  </div>
+                ) : null}
+
+                {optionsHere ? (
+                  <div className={css.options} data-vn-options>
+                    {shownOptions.map((op, i) => (
+                      <button
+                        key={op + i}
+                        className={cx(css.opt, i === activeSel && css.optOn)}
+                        data-vn-opt={i}
+                        data-vn-opt-on={i === activeSel ? '1' : '0'}
+                        onMouseEnter={() => setSel(i)}
+                        onClick={() => onPickOption(optionBody(op))}
+                      >
+                        <span className={css.optNo}>{String(i + 1).padStart(2, '0')}</span>
+                        <span className={css.optKind}>{OPTION_KINDS[i] ?? '选'}</span>
+                        <span>{optionBody(op)}</span>
+                      </button>
+                    ))}
+                    <button
+                      className={cx(css.opt, css.optCustom, activeSel === shownOptions.length && css.optOn)}
+                      data-vn-opt-custom="1"
+                      data-vn-opt-on={activeSel === shownOptions.length ? '1' : '0'}
+                      onMouseEnter={() => setSel(shownOptions.length)}
+                      onClick={() => inputRef.current?.focus()}
+                    >
+                      <span className={css.optNo}>＋</span>
+                      <span className={css.optKind}>写</span>
+                      <span>自己写一句，或做一件别的事</span>
+                    </button>
                   </div>
                 ) : null}
 
@@ -760,12 +843,19 @@ export function PlotStage(props: PlotStageProps) {
       ) : null}
 
       {menu ? (
-        <div className={css.menu} data-vn-menu-panel>
+        <div className={cx(css.overlay, css.menuPage)} data-vn-menu-panel>
           <div className={css.overlayTop}>
-            <b>控制台</b>
-            <button className={css.iconBtn} onClick={() => setMenu(false)} aria-label="关闭菜单"><X size={15} weight="bold" /></button>
+            <div className={css.menuTitle}>
+              <b>设置</b>
+              <span>STORY / CONTROL</span>
+            </div>
+            <button className={css.iconBtn} onClick={() => setMenu(false)} aria-label="关闭菜单" data-vn-menu-close><X size={15} weight="bold" /></button>
           </div>
           <div className={css.menuBody}>
+            <p className={css.menuIntro}>
+              这一页只改这一段怎么读、怎么写；舞台与进度都留在后面。选完即生效，关掉设置就回到对话。
+            </p>
+            <div className={css.menuGrid}>
             <div className={css.menuSec}>
               <span className={css.menuHead}>视图</span>
               <div className={css.menuRow}>
@@ -821,7 +911,11 @@ export function PlotStage(props: PlotStageProps) {
               <span className={css.menuNote}>{ev.phase} · {ev.group} · {ev.place} · {ev.day}</span>
               <span className={css.menuNote}>{freeEvent ? '自由时间：由操作员收尾。' : '收束由导演回执或人工落幕判定。'}</span>
             </div>
-            <button className={css.btn} data-vn-menu-exit onClick={onExit}>退出剧情</button>
+            </div>
+            <div className={css.menuFoot}>
+              <button className={css.btn} data-vn-menu-exit onClick={onExit}>退出剧情</button>
+              <span className={css.menuNote}>Esc 关闭设置，回到舞台。</span>
+            </div>
           </div>
         </div>
       ) : null}
