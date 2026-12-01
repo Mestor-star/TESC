@@ -127,9 +127,11 @@
   align-items: flex-end;
   justify-content: center;
   opacity: 0.55;
+  cursor: pointer;
   transition: opacity 220ms ease;
 }
 .figOn { opacity: 1; }
+.fig:focus-visible { outline: 2px solid var(--steel); outline-offset: 4px; }
 .fig img {
   display: block;
   height: calc(100% - 24px);
@@ -436,25 +438,136 @@
   cursor: pointer;
 }
 .iconBtn:hover { border-color: var(--line-2); color: var(--ink); }
-.historyList { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0; }
+.histTopRight { display: flex; align-items: center; gap: 10px; }
+.historyShell {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+.histRail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  overflow-y: auto;
+  border-right: 1px solid var(--line-2);
+}
+.histThread {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.histThread:hover { border-color: var(--line); }
+.histThreadOn { border-color: var(--line-2); background: var(--bg-2); }
+.histThreadTag { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.14em; color: var(--ink-faint); }
+.histThreadTitle { font-size: 13px; font-weight: 600; line-height: 1.5; }
+.histThreadMeta { font-family: var(--font-mono); font-size: 10px; line-height: 1.5; color: var(--ink-faint); }
+.historyList { min-height: 0; overflow-y: auto; padding: 8px 0; }
 .histRow {
   width: 100%;
   display: grid;
-  grid-template-columns: 110px 1fr;
-  gap: 14px;
-  padding: 12px 18px;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 9px 18px;
   border: 0;
   border-bottom: 1px solid var(--line);
   background: transparent;
   color: var(--ink);
   text-align: left;
   font-size: 14px;
+  cursor: pointer;
+}
+.histRow:hover { background: var(--bg-2); }
+.histOn { background: var(--bg-2); }
+.histRowPast { cursor: default; }
+.histRowPast:hover { background: transparent; }
+.histRowYou { grid-template-columns: minmax(0, 1fr) 34px; }
+.histRowYou .histAva { order: 2; }
+.histRowYou .histBody { align-items: flex-end; }
+.histRowYou .histMeta { justify-content: flex-end; }
+.histAva {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  background: var(--bg-2);
+}
+.histNarrMark { font-family: var(--font-mono); font-size: 11px; color: var(--ink-faint); }
+.histBody { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.histMeta { display: flex; align-items: baseline; gap: 8px; }
+.histMeta b { font-size: 12px; font-weight: 600; }
+.histMeta i { font-family: var(--font-mono); font-style: normal; font-size: 10px; color: var(--ink-faint); }
+.histBubble {
+  display: block;
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--line-2);
+  background: var(--bg-1);
+  font-size: 13.5px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.histOn .histBubble { border-color: var(--steel); }
+.histRowYou .histBubble { background: var(--bg-2); }
+.histBubbleNarr { padding: 2px 0 2px 10px; border: 0; border-left: 2px solid var(--line-2); background: transparent; color: var(--ink-mute); }
+.histEmpty { padding: 24px 18px; font-size: 13px; color: var(--ink-faint); }
+
+.castPanel {
+  position: absolute;
+  top: 68px;
+  right: 18px;
+  z-index: 6;
+  width: min(330px, calc(100vw - 36px));
+  max-height: calc(100% - 100px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-2);
+  background: var(--bg-1);
+}
+.castHead {
+  flex: 0 0 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  border-bottom: 1px solid var(--line-2);
+}
+.castTitle { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.castTitle b { font-size: 13px; font-weight: 600; }
+.castTitle i { font-family: var(--font-mono); font-style: normal; font-size: 9.5px; letter-spacing: 0.1em; color: var(--ink-faint); }
+.castList { min-height: 0; overflow-y: auto; }
+.castLine {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+  padding: 9px 12px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font-size: 13.5px;
   line-height: 1.7;
   cursor: pointer;
 }
-.histRow:hover, .histOn { background: var(--bg-2); }
-.histName { font-size: 12px; font-weight: 600; color: var(--steel-deep); }
-.histText { white-space: pre-wrap; }
+.castLine:hover { background: var(--bg-2); }
+.castLineOn { border-left-color: var(--steel); background: var(--bg-2); }
+.castNo { padding-top: 2px; font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); }
+.castEmpty { margin: 0; padding: 18px 12px; font-size: 12.5px; line-height: 1.7; color: var(--ink-faint); }
 
 .menu {
   position: absolute;
@@ -588,7 +701,23 @@
 
   .menu { width: 100%; border-left: 0; }
   .overlayTop { padding: 0 12px; }
-  .histRow { grid-template-columns: 1fr; gap: 4px; padding: 12px; }
+  .histTopRight .hint { display: none; }
+  .historyShell { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .histRail {
+    flex-direction: row;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .histThread { flex: 0 0 180px; }
+  .histRow { grid-template-columns: 30px minmax(0, 1fr); gap: 8px; padding: 8px 12px; }
+  .histRowYou { grid-template-columns: minmax(0, 1fr) 30px; }
+  .histAva { width: 30px; height: 30px; }
+  .histBubble { font-size: 13px; }
+  .castPanel { top: 108px; right: 12px; left: 12px; width: auto; max-height: 48vh; }
   .cgBody { padding: 16px 14px; }
   .doneWrap { padding: 22px 18px; }
   .doneTitle { font-size: 20px; }

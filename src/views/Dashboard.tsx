@@ -5,7 +5,7 @@
  * 右侧动作不是一排按钮：它们全部锚在同一个点上，指针靠近才散开（位移 + 缩放 + 去模糊，
  * 逐项延迟），离开 280ms 收回去 —— 打开方式照主人给的参考稿，外观仍走本仓的浅色终端。
  *
- * 立绘不是换人键：指针移上去，她说一句自己的话；点一下，再说下一句。
+ * 立绘不是换人键：指针移上去，她说一句自己的话；点一下，摊开她登记过的全部台词。
  * 话取自人物卡与档案里的原文台词，各人有各人的口吻。换人走左下角那一枚。
  * 操作员本人不上看板 —— 他要说话，去剧情里说。
  */
@@ -18,7 +18,6 @@ import { useCharImg } from '../components/Portrait'
 import css from './Dashboard.module.css'
 
 const HUB_KEY = 'zts-hub-portrait:v1'
-const HOLD_MS = 4800
 
 interface HubAction {
   go: 'plot' | 'research' | 'archive' | 'missions' | 'tavern'
@@ -77,14 +76,16 @@ export function Dashboard() {
   /* 悬停从最短的一句起排，连续移上去会顺着往下换 —— 同一个人也不会只剩一句 */
   const hoverOrder = useMemo(() => [...lines].sort((a, b) => a.length - b.length), [lines])
   const [say, setSay] = useState<{ text: string; key: number } | null>(null)
-  const [pokeIdx, setPokeIdx] = useState(1)
+  const [linesOpen, setLinesOpen] = useState(false)
+  const [linePick, setLinePick] = useState(0)
   const hoverIdx = useRef(0)
   const sayKey = useRef(0)
   const sayTimer = useRef<number | null>(null)
   const holdUntil = useRef(0)
   useEffect(() => {
     setSay(null)
-    setPokeIdx(1)
+    setLinesOpen(false)
+    setLinePick(0)
     hoverIdx.current = 0
     holdUntil.current = 0
     if (sayTimer.current) { window.clearTimeout(sayTimer.current); sayTimer.current = null }
@@ -104,6 +105,7 @@ export function Dashboard() {
   }
 
   const enterPortrait = () => {
+    if (linesOpen) return
     if (!hoverOrder.length) { showSay('……'); return }
     showSay(hoverOrder[hoverIdx.current % hoverOrder.length])
     hoverIdx.current += 1
@@ -116,12 +118,17 @@ export function Dashboard() {
   }
 
   const speak = () => {
-    if (!lines.length) { showSay('……', 1800); return }
-    let i = pokeIdx % lines.length
-    if (lines.length > 1 && lines[i] === say?.text) i = (i + 1) % lines.length
-    setPokeIdx(i + 1)
-    showSay(lines[i], HOLD_MS)
+    setSay(null)
+    setLinesOpen((v) => !v)
+    setLinePick(0)
   }
+
+  useEffect(() => {
+    if (!linesOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setLinesOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [linesOpen])
 
   /* 右侧动作簇：指针进来散开，离开 280ms 收回 */
   const [open, setOpen] = useState(false)
@@ -154,7 +161,7 @@ export function Dashboard() {
           onFocus={enterPortrait}
           onBlur={leavePortrait}
           data-hub-portrait
-          aria-label={'当前看板 · ' + name + '（点一下听一句）'}
+          aria-label={'当前看板 · ' + name + '（点一下看台词）'}
           title={name}
         >
           {src ? (
@@ -165,7 +172,40 @@ export function Dashboard() {
         </button>
       </div>
 
-      {say ? (
+      {linesOpen ? (
+        <div className={css.lines} data-hub-lines>
+          <div className={css.linesTop}>
+            <span className={css.linesTitle}>
+              <b>{name}</b>
+              <i>台词 · {lines.length}</i>
+            </span>
+            <button
+              type="button"
+              className={css.linesClose}
+              data-hub-lines-close
+              onClick={() => setLinesOpen(false)}
+              aria-label="关闭台词"
+            >
+              ×
+            </button>
+          </div>
+          <div className={css.linesList}>
+            {lines.length ? lines.map((text, i) => (
+              <button
+                key={text + i}
+                type="button"
+                className={css.lineBtn + (i === linePick ? ' ' + css.lineBtnOn : '')}
+                data-hub-line={i}
+                aria-pressed={i === linePick}
+                onClick={() => setLinePick(i)}
+              >
+                <span className={css.lineNo}>{String(i + 1).padStart(2, '0')}</span>
+                <span>{text}</span>
+              </button>
+            )) : <p className={css.linesEmpty}>这位还没有登记台词。</p>}
+          </div>
+        </div>
+      ) : say ? (
         <div className={css.say} data-hub-say aria-live="polite" key={say.key}>
           <b className={css.sayName}>{name}</b>
           <span className={css.sayText}>{say.text}</span>

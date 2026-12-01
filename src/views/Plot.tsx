@@ -3205,6 +3205,7 @@ export function Plot() {
         lane={lane}
         onLane={setLane}
         log={activeLog}
+        past={pastBlocks.map((b) => ({ id: b.ev.id, title: b.ev.title, place: b.ev.place, day: b.ev.day, log: b.msgs }))}
         liveText={live && live.evId === focusEv.id ? extractLiveDisplay(live.text) : ''}
         busy={busy}
         mode={mode}

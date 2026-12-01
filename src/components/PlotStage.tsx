@@ -16,7 +16,8 @@ import type { ReactNode } from 'react'
 import { ArrowRight, BookOpen, Eye, EyeSlash, FloppyDisk, Play, SkipForward, X } from '@phosphor-icons/react'
 
 import type { ChatMsg, TimelineEvent } from '../data/types'
-import { PERSON_IDS, VOICE_ONLY, personOf } from '../data/castmeta'
+import { OPERATOR_PERSON, PERSON_IDS, VOICE_ONLY, personOf, speakerOf } from '../data/castmeta'
+import { Portrait } from './Portrait'
 import type { CastRow } from '../lib/cast'
 import type { ConcludedMark, PendingBattleMark } from '../lib/plotpending'
 import type { StorageFault } from '../lib/slots'
@@ -24,6 +25,14 @@ import { probeCg } from '../lib/cg'
 import { splitSpeech } from '../lib/dialogue'
 import { inkOf } from '../lib/hue'
 import css from './PlotStage.module.css'
+
+export interface PlotStagePast {
+  id: string
+  title: string
+  place: string
+  day: string
+  log: ChatMsg[]
+}
 
 export interface PlotStageProps {
   ev: TimelineEvent | null
@@ -33,6 +42,8 @@ export interface PlotStageProps {
   lane: 'main' | 'date' | 'past'
   onLane: (v: 'main' | 'date' | 'past') => void
   log: ChatMsg[]
+  /** 往期事件已经推过的会话账；历史回放按事件分线程读。 */
+  past?: PlotStagePast[]
   liveText: string
   busy: boolean
   mode: 'online' | 'offline'
@@ -78,6 +89,7 @@ interface Beat {
   kind: BeatKind
   who: string | null
   text: string
+  time: string
   live?: boolean
 }
 
@@ -106,15 +118,15 @@ function beatsOf(log: ChatMsg[]): Beat[] {
     rows.forEach((t, i) => {
       const key = m.id + '#' + i
       if (m.from === 'user') {
-        out.push({ key, msgId: m.id, kind: 'you', who: null, text: t })
+        out.push({ key, msgId: m.id, kind: 'you', who: null, text: t, time: m.time ?? '' })
         return
       }
       const hit = NAMED.find((p) => p.names.some((n) => n && (t.startsWith(n + '：') || t.startsWith(n + ':'))))
       if (hit) {
         const prefix = hit.names.find((n) => n && (t.startsWith(n + '：') || t.startsWith(n + ':')))!
-        out.push({ key, msgId: m.id, kind: 'say', who: hit.id, text: t.slice(prefix.length + 1).trim() })
+        out.push({ key, msgId: m.id, kind: 'say', who: hit.id, text: t.slice(prefix.length + 1).trim(), time: m.time ?? '' })
       } else {
-        out.push({ key, msgId: m.id, kind: 'narration', who: null, text: t })
+        out.push({ key, msgId: m.id, kind: 'narration', who: null, text: t, time: m.time ?? '' })
       }
     })
   }
@@ -148,15 +160,15 @@ function offlineBeats(raw: string): Beat[] {
   const flush = () => {
     if (!buf.length) return
     const mid = 'off-' + seq++
-    chunkNarr(buf.join('\n')).forEach((t, j) => out.push({ key: mid + '-' + j, msgId: mid, kind: 'narration', who: null, text: t }))
+    chunkNarr(buf.join('\n')).forEach((t, j) => out.push({ key: mid + '-' + j, msgId: mid, kind: 'narration', who: null, text: t, time: '' }))
     buf = []
   }
   splitSpeech(raw).forEach((s) => {
     if (s.kind === 'narr' || s.kind === 'quote') { buf.push(s.text); return }
     flush()
     const mid = 'off-' + seq++
-    if (s.kind === 'say') { out.push({ key: mid, msgId: mid, kind: 'say', who: s.id, text: s.text }); return }
-    out.push({ key: mid, msgId: mid, kind: 'you', who: null, text: s.text })
+    if (s.kind === 'say') { out.push({ key: mid, msgId: mid, kind: 'say', who: s.id, text: s.text, time: '' }); return }
+    out.push({ key: mid, msgId: mid, kind: 'you', who: null, text: s.text, time: '' })
   })
   flush()
   return out
@@ -164,7 +176,7 @@ function offlineBeats(raw: string): Beat[] {
 
 export function PlotStage(props: PlotStageProps) {
   const {
-    ev, total, done, recordCount, lane, onLane, log, liveText, busy, mode, ready, cfgLoaded,
+    ev, total, done, recordCount, lane, onLane, log, past, liveText, busy, mode, ready, cfgLoaded,
     opName, castRows, options, concluded, pendingBattle, freeMode, freeEvent, lastEnded, fault,
     readonly, rollbackArmed, undoAccounts, offState,
     onSend, onStop, onPickOption, onAdvanceConcluded, onViewRecords, onFinishOffline, onEndFree,
@@ -180,7 +192,7 @@ export function PlotStage(props: PlotStageProps) {
   }, [mode, offState.state, offState.text, log])
   const beats = useMemo<Beat[]>(() => {
     const live = mode === 'online' ? liveText.trim() : ''
-    return live ? [...script, { key: 'live', msgId: 'live', kind: 'narration', who: null, text: live, live: true }] : script
+    return live ? [...script, { key: 'live', msgId: 'live', kind: 'narration', who: null, text: live, time: '', live: true }] : script
   }, [script, liveText, mode])
 
   const [idx, setIdx] = useState(0)
@@ -189,6 +201,8 @@ export function PlotStage(props: PlotStageProps) {
   const [skip, setSkip] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [history, setHistory] = useState(false)
+  const [histThread, setHistThread] = useState('cur')
+  const [castOpen, setCastOpen] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
   const [cgOpen, setCgOpen] = useState(false)
   const [cgView, setCgView] = useState<string | null>(null)
@@ -199,6 +213,8 @@ export function PlotStage(props: PlotStageProps) {
   const [broken, setBroken] = useState<Record<string, boolean>>({})
   const seenRef = useRef<number | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const histRef = useRef<HTMLDivElement | null>(null)
+
 
   const cur = beats.length ? beats[Math.min(idx, beats.length - 1)] : null
   const text = cur?.text ?? ''
@@ -214,6 +230,26 @@ export function PlotStage(props: PlotStageProps) {
   const pendingHere = !!pendingBattle && pendingBattle.evId === evId
   const canContinue = atEnd && !optionsHere && !concludedHere && !pendingHere && !freeEvent
     && !busy && mode === 'online' && ready
+
+  /* 历史按事件分线程：本段在上，往期按新到旧排。往期只读，不把舞台跳过去。 */
+  const histThreads = useMemo(() => {
+    const cur = {
+      id: 'cur', title: ev?.title ?? '本段', place: ev?.place ?? '', day: ev?.day ?? '', beats, current: true,
+    }
+    const older = (past ?? [])
+      .map((p) => ({ id: p.id, title: p.title, place: p.place, day: p.day, beats: beatsOf(p.log), current: false }))
+      .filter((p) => p.beats.length > 0)
+      .reverse()
+    return [cur, ...older]
+  }, [ev?.title, ev?.place, ev?.day, beats, past])
+  const histData = histThreads.find((t) => t.id === histThread) ?? histThreads[0]
+
+  /* 点立绘看台词：只收本段里那个人的开口行；点一句跳回那一拍。 */
+  const castLines = useMemo(() => {
+    if (!castOpen) return []
+    return beats.flatMap((b, i) => (b.kind === 'say' && b.who === castOpen ? [{ beat: b, i }] : []))
+  }, [beats, castOpen])
+  const castPerson = castOpen ? speakerOf(castOpen) : undefined
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -271,7 +307,7 @@ export function PlotStage(props: PlotStageProps) {
 
   /* 自动 / 跳过：一拍一拍走。到选项、收束、待战就停，不替操作员做决定。 */
   useEffect(() => {
-    if (!(auto || skip) || busy || hidden || history || menu || cgOpen) return
+    if (!(auto || skip) || busy || hidden || history || menu || cgOpen || castOpen) return
     const wait = skip ? 90 : 1500
     const t = window.setTimeout(() => {
       if (typing) { reveal(); return }
@@ -280,7 +316,7 @@ export function PlotStage(props: PlotStageProps) {
       else { setAuto(false); setSkip(false) }
     }, wait)
     return () => window.clearTimeout(t)
-  }, [auto, skip, busy, hidden, history, menu, cgOpen, typing, reveal, optionsHere, concludedHere, pendingHere, idx, beats.length])
+  }, [auto, skip, busy, hidden, history, menu, cgOpen, castOpen, typing, reveal, optionsHere, concludedHere, pendingHere, idx, beats.length])
 
   /* 键盘：Z / Enter / 空格推进，A 自动，H 隐藏，Esc 先关浮层再退出，选项 ↑↓ + Z */
   useEffect(() => {
@@ -295,12 +331,13 @@ export function PlotStage(props: PlotStageProps) {
         if (cgOpen) { setCgOpen(false); return }
         if (history) { setHistory(false); return }
         if (menu) { setMenu(false); return }
+        if (castOpen) { setCastOpen(null); return }
         if (hidden) { setHidden(false); return }
         onExit()
         return
       }
       if (hidden) { setHidden(false); return }
-      if (history || menu || cgOpen) return
+      if (history || menu || cgOpen || castOpen) return
       if (e.key === 'h' || e.key === 'H') { setHidden(true); return }
       if (e.key === 'a' || e.key === 'A') { setAuto((v) => !v); return }
       if (optionsHere) {
@@ -320,7 +357,7 @@ export function PlotStage(props: PlotStageProps) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [cgView, cgOpen, history, menu, hidden, optionsHere, options, sel, go, onPickOption, onExit])
+  }, [cgView, cgOpen, history, menu, castOpen, hidden, optionsHere, options, sel, go, onPickOption, onExit])
 
   /* CG 鉴赏：只在打开时探一次；探不到就空着，不拿立绘冒充 CG。 */
   useEffect(() => {
@@ -330,10 +367,24 @@ export function PlotStage(props: PlotStageProps) {
     return () => { alive = false }
   }, [cgOpen, cgUrl])
 
+  /* 打开历史 / 换线程时把读数停在当前拍；往期直接落到最新一条。 */
+  useEffect(() => {
+    if (!history) return
+    const el = histRef.current
+    if (!el) return
+    const active = el.querySelector('[data-vn-hist-on="1"]') as HTMLElement | null
+    if (histThread === 'cur' && active) {
+      el.scrollTop = Math.max(0, active.offsetTop - el.clientHeight / 2 + active.clientHeight / 2)
+    } else {
+      el.scrollTop = el.scrollHeight
+    }
+  }, [history, histThread, histData?.beats.length])
+
   const figures = castRows.slice(0, 3)
   const stageClick = () => {
     if (hidden) { setHidden(false); return }
     if (history || menu || cgOpen) return
+    if (castOpen) { setCastOpen(null); return }
     if (optionsHere) return
     go()
   }
@@ -386,7 +437,7 @@ export function PlotStage(props: PlotStageProps) {
               onClick={() => setSkip((v) => !v)} title="跳过：一拍 90 毫秒，到选项 / 收束即停">
               <SkipForward size={13} weight="bold" /> 跳过
             </button>
-            <button className={css.tool} data-vn-history onClick={() => setHistory(true)} title="历史回放">
+            <button className={css.tool} data-vn-history onClick={() => { setHistThread('cur'); setHistory(true) }} title="历史回放">
               <BookOpen size={13} weight="bold" /> 历史
             </button>
             <button className={css.tool} data-vn-save onClick={onOpenSave} title="存读档">
@@ -428,7 +479,19 @@ export function PlotStage(props: PlotStageProps) {
           <>
               <div className={css.figures} data-count={Math.min(3, figures.length)}>
                 {figures.map((p, i) => (
-                  <div key={p.id} className={cx(css.fig, css['fig' + i], speakerId === p.id && css.figOn)} data-vn-figure={p.id}>
+                  <div
+                    key={p.id}
+                    className={cx(css.fig, css['fig' + i], speakerId === p.id && css.figOn, castOpen === p.id && css.figOn)}
+                    data-vn-figure={p.id}
+                    role="button"
+                    tabIndex={0}
+                    title={p.name + ' · 点击看台词'}
+                    aria-pressed={castOpen === p.id}
+                    onClick={(e) => { e.stopPropagation(); setCastOpen(p.id) }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setCastOpen(p.id) }
+                    }}
+                  >
                     {broken[p.id] ? (
                       <span className={css.figGlyph} style={{ color: inkOf(p.hue) }}>{p.sigil}</span>
                     ) : (
@@ -590,28 +653,104 @@ export function PlotStage(props: PlotStageProps) {
         </div>
       ) : null}
 
+      {castOpen ? (
+        <div className={css.castPanel} data-vn-cast={castOpen} onClick={(e) => e.stopPropagation()}>
+          <div className={css.castHead}>
+            <span className={css.castTitle}>
+              <b>{castPerson?.name ?? castOpen}</b>
+              <i>本段台词 · {castLines.length}</i>
+            </span>
+            <button className={css.iconBtn} onClick={() => setCastOpen(null)} aria-label="关闭台词" data-vn-cast-close>
+              <X size={15} weight="bold" />
+            </button>
+          </div>
+          <div className={css.castList}>
+            {castLines.length ? castLines.map(({ beat, i }, n) => (
+              <button
+                key={beat.key}
+                className={cx(css.castLine, i === idx && css.castLineOn)}
+                data-vn-cast-line={i}
+                onClick={() => { setIdx(i); setShown(beat.text.length); setCastOpen(null) }}
+              >
+                <span className={css.castNo}>{String(n + 1).padStart(2, '0')}</span>
+                <span>{beat.text}</span>
+              </button>
+            )) : (
+              <p className={css.castEmpty}>这一段里 {castPerson?.name ?? 'TA'} 还没有单独开口。</p>
+            )}
+          </div>
+        </div>
+      ) : null}
+
       {history ? (
         <div className={css.overlay} data-vn-history>
           <div className={css.overlayTop}>
-            <b>历史回放 · {beats.length} 拍</b>
-            <button className={css.iconBtn} onClick={() => setHistory(false)} aria-label="关闭历史"><X size={15} weight="bold" /></button>
-          </div>
-          <div className={css.historyList}>
-            {beats.map((b, i) => (
-              <button
-                key={b.key}
-                className={cx(css.histRow, i === idx && css.histOn)}
-                data-vn-hist={i}
-                onClick={() => { setIdx(i); setShown(b.text.length); setHistory(false) }}
-              >
-                <span className={css.histName}>
-                  {b.kind === 'you' ? opName : b.kind === 'say'
-                    ? (personOf(b.who ?? '')?.name ?? VOICE_ONLY.find((p) => p.id === b.who)?.name ?? '在场者')
-                    : '旁白'}
-                </span>
-                <span className={css.histText}>{b.text}</span>
+            <b>历史回放 · {histData?.beats.length ?? 0} 拍</b>
+            <div className={css.histTopRight}>
+              <span className={css.hint}>本段可跳回；往期只读</span>
+              <button className={css.iconBtn} onClick={() => setHistory(false)} aria-label="关闭历史" data-vn-history-close>
+                <X size={15} weight="bold" />
               </button>
-            ))}
+            </div>
+          </div>
+          <div className={css.historyShell}>
+            <aside className={css.histRail} aria-label="历史线程">
+              {histThreads.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={cx(css.histThread, t.id === histData?.id && css.histThreadOn)}
+                  data-vn-hist-thread={t.id}
+                  onClick={() => setHistThread(t.id)}
+                >
+                  <span className={css.histThreadTag}>{t.current ? '本段' : '往期'}</span>
+                  <b className={css.histThreadTitle}>{t.title}</b>
+                  <span className={css.histThreadMeta}>{t.place}{t.day ? ' · ' + t.day : ''} · {t.beats.length} 拍</span>
+                </button>
+              ))}
+            </aside>
+            <div className={css.historyList} ref={histRef}>
+              {histData?.beats.length ? histData.beats.map((b, i) => {
+                const isCur = histData.current
+                const person = b.kind === 'you' ? OPERATOR_PERSON
+                  : b.kind === 'say' ? speakerOf(b.who ?? '') : undefined
+                const name = b.kind === 'you' ? opName : b.kind === 'say'
+                  ? (person?.name ?? '在场者') : '旁白'
+                return (
+                  <button
+                    key={b.key}
+                    type="button"
+                    className={cx(css.histRow, b.kind === 'you' && css.histRowYou, isCur && i === idx && css.histOn, !isCur && css.histRowPast)}
+                    data-vn-hist={i}
+                    data-vn-hist-on={isCur && i === idx ? '1' : '0'}
+                    data-vn-hist-current={isCur ? '1' : '0'}
+                    aria-disabled={!isCur}
+                    onClick={isCur ? () => { setIdx(i); setShown(b.text.length); setHistory(false) } : undefined}
+                  >
+                    <span className={css.histAva}>
+                      {b.kind === 'narration' || !person ? (
+                        <span className={css.histNarrMark}>{b.kind === 'narration' ? '旁' : '?'}</span>
+                      ) : (
+                        <Portrait
+                          avatarId={b.kind === 'you' ? OPERATOR_PERSON.id : (b.who ?? '')}
+                          name={name}
+                          hue={person.hue}
+                          sigil={person.sigil}
+                          size={34}
+                        />
+                      )}
+                    </span>
+                    <span className={css.histBody}>
+                      <span className={css.histMeta}>
+                        <b style={{ color: person ? inkOf(person.hue) : undefined }}>{name}</b>
+                        {b.time ? <i>{b.time}</i> : null}
+                      </span>
+                      <span className={cx(css.histBubble, b.kind === 'narration' && css.histBubbleNarr)}>{b.text}</span>
+                    </span>
+                  </button>
+                )
+              }) : <p className={css.histEmpty}>这一段还没有会话记录。</p>}
+            </div>
           </div>
         </div>
       ) : null}
