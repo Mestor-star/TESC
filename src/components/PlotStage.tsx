@@ -16,8 +16,9 @@ import type { ReactNode } from 'react'
 import { ArrowRight, BookOpen, Eye, EyeSlash, FloppyDisk, Play, SkipForward, X } from '@phosphor-icons/react'
 
 import type { ChatMsg, TimelineEvent } from '../data/types'
-import { OPERATOR_PERSON, PERSON_IDS, VOICE_ONLY, personOf, speakerOf } from '../data/castmeta'
+import { OPERATOR_PERSON, VOICE_ONLY, personOf, speakerOf } from '../data/castmeta'
 import { Portrait } from './Portrait'
+import { castOf, rosterRowsFor } from '../lib/cast'
 import type { CastRow } from '../lib/cast'
 import type { ConcludedMark, PendingBattleMark } from '../lib/plotpending'
 import type { StorageFault } from '../lib/slots'
@@ -83,7 +84,7 @@ export interface PlotStageProps {
   editor?: ReactNode
 }
 
-type BeatKind = 'you' | 'say' | 'narration'
+type BeatKind = 'you' | 'say' | 'quote' | 'narration'
 
 interface Beat {
   key: string
@@ -95,24 +96,13 @@ interface Beat {
   live?: boolean
 }
 
-interface Named {
-  id: string
-  name: string
-  names: string[]
-}
-
 const cx = (...xs: Array<string | false | null | undefined>) => xs.filter(Boolean).join(' ')
 const base = import.meta.env.BASE_URL
 
-/* 名字＋冒号认人：全名与别名按长度降序，避免短名把长名吃掉。
-   认不出的一律留旁白 —— 猜错说话人比不美化更糟（与 lib/dialogue.ts 同一条口径）。 */
-const NAMED: Named[] = [
-  ...PERSON_IDS.map((id) => personOf(id)).filter((p): p is NonNullable<typeof p> => !!p),
-  ...VOICE_ONLY,
-]
-  .map((p) => ({ id: p.id, name: p.name, names: [p.name, ...p.names] }))
-  .sort((a, b) => b.name.length - a.name.length)
-
+/* 一行一拍：认人、剥外层引号都交给 lib/dialogue 的同一把尺。
+   舞台、历史、往期回放与约会舞台从此不再各写一套「名字＋冒号」——
+   sidecast、别名、加粗名字、名字后直接接引号这些写法都由同一张表管。
+   认不出名字的整行仍是旁白；只有整行被一对引号包住时才算无名台词。 */
 function beatsOf(log: ChatMsg[]): Beat[] {
   const out: Beat[] = []
   for (const m of log) {
@@ -123,13 +113,24 @@ function beatsOf(log: ChatMsg[]): Beat[] {
         out.push({ key, msgId: m.id, kind: 'you', who: null, text: t, time: m.time ?? '' })
         return
       }
-      const hit = NAMED.find((p) => p.names.some((n) => n && (t.startsWith(n + '：') || t.startsWith(n + ':'))))
-      if (hit) {
-        const prefix = hit.names.find((n) => n && (t.startsWith(n + '：') || t.startsWith(n + ':')))!
-        out.push({ key, msgId: m.id, kind: 'say', who: hit.id, text: t.slice(prefix.length + 1).trim(), time: m.time ?? '' })
-      } else {
+      const seg = splitSpeech(t)[0]
+      if (!seg) {
         out.push({ key, msgId: m.id, kind: 'narration', who: null, text: t, time: m.time ?? '' })
+        return
       }
+      if (seg.kind === 'you') {
+        out.push({ key, msgId: m.id, kind: 'you', who: null, text: seg.text, time: m.time ?? '' })
+        return
+      }
+      if (seg.kind === 'say') {
+        out.push({ key, msgId: m.id, kind: 'say', who: seg.id, text: seg.text, time: m.time ?? '' })
+        return
+      }
+      if (seg.kind === 'quote') {
+        out.push({ key, msgId: m.id, kind: 'quote', who: null, text: seg.text, time: m.time ?? '' })
+        return
+      }
+      out.push({ key, msgId: m.id, kind: 'narration', who: null, text: seg.text || t, time: m.time ?? '' })
     })
   }
   return out
@@ -166,9 +167,10 @@ function offlineBeats(raw: string): Beat[] {
     buf = []
   }
   splitSpeech(raw).forEach((s) => {
-    if (s.kind === 'narr' || s.kind === 'quote') { buf.push(s.text); return }
+    if (s.kind === 'narr') { buf.push(s.text); return }
     flush()
     const mid = 'off-' + seq++
+    if (s.kind === 'quote') { out.push({ key: mid, msgId: mid, kind: 'quote', who: null, text: s.text, time: '' }); return }
     if (s.kind === 'say') { out.push({ key: mid, msgId: mid, kind: 'say', who: s.id, text: s.text, time: '' }); return }
     out.push({ key: mid, msgId: mid, kind: 'you', who: null, text: s.text, time: '' })
   })
@@ -182,6 +184,80 @@ const OPTION_KINDS = ['说', '做', '闹'] as const
 function optionBody(op: string): string {
   const s = op.replace(/^\s*[【\[(（]?\s*(?:说|做|闹|说话|动作|搞笑)\s*[】\])）]?\s*[：:｜|]\s*/, '').trim()
   return s || op.trim()
+}
+
+/** 三张立绘里最先可以让位的那一席：没开过口的最先走，同温按位置从前往后。 */
+function victimSlot(ids: string[], keep: string, heat: Record<string, number>): number {
+  let at = -1
+  let low = Number.POSITIVE_INFINITY
+  ids.forEach((id, i) => {
+    if (id === keep) return
+    const h = heat[id] ?? -1
+    if (h < low) { low = h; at = i }
+  })
+  return at < 0 ? 0 : at
+}
+
+const sameIds = (a: string[], b: string[]): boolean => a.length === b.length && a.every((id, i) => id === b[i])
+
+interface StageFigureProps {
+  row: CastRow
+  index: number
+  active: boolean
+  ghost?: boolean
+  broken: boolean
+  open: boolean
+  onBroken: (id: string) => void
+  onOpen: (id: string) => void
+}
+
+/** 一张立绘：图没到之前先摆一块骨架，图到了再淡进来；换人时由父层保留旧席做淡出。 */
+function StageFigure({ row, index, active, ghost, broken, open, onBroken, onOpen }: StageFigureProps) {
+  /* 换下去的旧席已经显示过这张图了：它一上来就该是完整的，只做淡出。
+     若也跟着「先骨架再淡入」，那 260ms 里看到的是一块闪光的空框。 */
+  const [loaded, setLoaded] = useState(!!ghost)
+  return (
+    <div
+      className={cx(css.fig, css['fig' + index], !ghost && active && css.figOn, ghost && css.figGhost)}
+      data-vn-figure={ghost ? undefined : row.id}
+      data-vn-figure-ghost={ghost ? '1' : undefined}
+      data-vn-figure-slot={index}
+      data-vn-figure-load={ghost ? undefined : loaded ? '1' : '0'}
+      role={ghost ? undefined : 'button'}
+      tabIndex={ghost ? -1 : 0}
+      aria-hidden={ghost ? true : undefined}
+      title={ghost ? undefined : row.name + ' · 点击看台词'}
+      aria-pressed={ghost ? undefined : open}
+      onClick={ghost ? undefined : (e) => { e.stopPropagation(); onOpen(row.id) }}
+      onKeyDown={ghost ? undefined : (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onOpen(row.id) }
+      }}
+    >
+      <span className={css.figInner}>
+        {!broken && !loaded ? <span className={css.figSkeleton} aria-hidden="true" /> : null}
+        <span className={cx(css.figShot, broken && css.figShotBroken)}>
+          {broken ? (
+            <span className={css.figGlyph} style={{ color: inkOf(row.hue) }}>{row.sigil}</span>
+          ) : (
+            <img
+              className={cx(css.figImg, loaded && css.figImgOn)}
+              src={base + 'charimg/cut/' + row.id + '.webp'}
+              alt={row.name}
+              onLoad={() => setLoaded(true)}
+              onError={() => { setLoaded(true); onBroken(row.id) }}
+            />
+          )}
+          <span className={css.figName}>{row.name}</span>
+        </span>
+      </span>
+    </div>
+  )
+}
+
+interface FigureGhost {
+  key: string
+  row: CastRow
+  slot: number
 }
 
 export function PlotStage(props: PlotStageProps) {
@@ -221,9 +297,13 @@ export function PlotStage(props: PlotStageProps) {
   const [draft, setDraft] = useState('')
   const [reduced, setReduced] = useState(false)
   const [broken, setBroken] = useState<Record<string, boolean>>({})
+  const [slotIds, setSlotIds] = useState<string[]>([])
+  const [ghosts, setGhosts] = useState<FigureGhost[]>([])
   const seenRef = useRef<number | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const histRef = useRef<HTMLDivElement | null>(null)
+  const slotsRef = useRef<string[]>([])
+  const ghostTimers = useRef<number[]>([])
 
 
   const cur = beats.length ? beats[Math.min(idx, beats.length - 1)] : null
@@ -232,7 +312,7 @@ export function PlotStage(props: PlotStageProps) {
   const speakerId = cur?.kind === 'say' ? cur.who : null
   const plate = cur ? (cur.kind === 'you' ? opName : cur.kind === 'say'
     ? (personOf(cur.who ?? '')?.name ?? VOICE_ONLY.find((p) => p.id === cur.who)?.name ?? '在场者')
-    : '旁白') : ''
+    : cur.kind === 'quote' ? '台词' : '旁白') : ''
   const atEnd = beats.length > 0 && idx >= beats.length - 1
   const shownOptions = options.slice(0, 3)
   const optionsHere = mode === 'online' && atEnd && shownOptions.length > 0 && !busy
@@ -290,7 +370,7 @@ export function PlotStage(props: PlotStageProps) {
       for (let i = beats.length - 1; i >= 0 && out.length < 3; i -= 1) {
         const b = beats[i]!
         if (b.kind === 'narration') continue
-        push(b.text, b.kind === 'you' ? opName : (speakerOf(b.who ?? '')?.name ?? '原著'), i)
+        push(b.text, b.kind === 'you' ? opName : b.kind === 'quote' ? '台词' : (speakerOf(b.who ?? '')?.name ?? '原著'), i)
       }
     }
     if (out.length < 3) {
@@ -432,7 +512,100 @@ export function PlotStage(props: PlotStageProps) {
     }
   }, [history, histThread, histData?.beats.length])
 
-  const figures = castRows.slice(0, 3)
+  /* 舞台名册不从一处取：实时在场、这一段里开过口的人、事件原本的 cast，
+     三路并起来才不会再出现「说话的人不在台上」。castRows 真为空时不强补，
+     保留「此刻场上没有人」那种静场。 */
+  const stageRows = useMemo<CastRow[]>(() => {
+    const out: CastRow[] = []
+    const seen = new Set<string>()
+    const add = (row: CastRow | null | undefined) => {
+      if (!row || row.id === OPERATOR_PERSON.id || seen.has(row.id)) return
+      seen.add(row.id)
+      out.push(row)
+    }
+    castRows.forEach(add)
+    for (const b of script) {
+      if (b.kind !== 'say' || !b.who) continue
+      const row = rosterRowsFor([b.who])[0]
+      if (row) add(row)
+      else {
+        const p = speakerOf(b.who)
+        if (p) add({ id: p.id, name: p.name, sigil: p.sigil, hue: p.hue })
+      }
+    }
+    if (castRows.length && ev) rosterRowsFor(castOf(ev)).forEach(add)
+    return out
+  }, [castRows, script, ev])
+  const stageKey = stageRows.map((r) => r.id).join('|')
+  /* 谁最近开过口：换席时先让没说话的人让位，别把正在说的人换下去。 */
+  const lastSpoke = useMemo(() => {
+    const m: Record<string, number> = {}
+    script.forEach((b, i) => { if (b.kind === 'say' && b.who) m[b.who] = i })
+    return m
+  }, [script])
+  const preferredSlots = useMemo(() => {
+    const ids = stageRows.slice(0, 3).map((r) => r.id)
+    if (!speakerId || !stageRows.some((r) => r.id === speakerId) || ids.includes(speakerId)) return ids
+    if (ids.length < 3) return [...ids, speakerId]
+    const at = victimSlot(ids, speakerId, lastSpoke)
+    const next = [...ids]
+    next[at] = speakerId
+    return next
+  }, [stageRows, speakerId, lastSpoke])
+
+  /* 换事件先把三席清空；不清的话上一场的面孔会跟着下一场一起淡入。 */
+  useEffect(() => {
+    slotsRef.current = []
+    setSlotIds([])
+    setGhosts([])
+    for (const t of ghostTimers.current) window.clearTimeout(t)
+    ghostTimers.current = []
+  }, [ev?.id])
+
+  /* 说话人不在席上时让位：不足三席就补进来，满三席就把最久没开口的那席换下。
+     被换下的那一张不立刻消失，先留在原席做 260ms 淡出，下一次再说话时换回来。 */
+  useEffect(() => {
+    if (!stageRows.length) {
+      if (slotsRef.current.length) { slotsRef.current = []; setSlotIds([]) }
+      return
+    }
+    const rows = new Map(stageRows.map((r) => [r.id, r]))
+    const next = slotsRef.current.filter((id) => rows.has(id)).slice(0, 3)
+    let leaving: FigureGhost | null = null
+    if (speakerId && rows.has(speakerId) && !next.includes(speakerId)) {
+      if (next.length < 3) next.push(speakerId)
+      else {
+        const at = victimSlot(next, speakerId, lastSpoke)
+        const oldId = next[at]!
+        const row = rows.get(oldId)
+        if (row) leaving = { key: 'ghost-' + oldId + '-' + at + '-' + Date.now(), row, slot: at }
+        next[at] = speakerId
+      }
+    }
+    for (const r of stageRows) {
+      if (next.length >= 3) break
+      if (!next.includes(r.id)) next.push(r.id)
+    }
+    if (sameIds(next, slotsRef.current)) return
+    slotsRef.current = next
+    setSlotIds(next)
+    if (leaving) {
+      const g = leaving
+      setGhosts((prev) => [...prev.filter((x) => x.key !== g.key), g])
+      const t = window.setTimeout(() => setGhosts((prev) => prev.filter((x) => x.key !== g.key)), 260)
+      ghostTimers.current.push(t)
+    }
+  }, [stageKey, stageRows, speakerId, lastSpoke])
+
+  useEffect(() => () => {
+    for (const t of ghostTimers.current) window.clearTimeout(t)
+  }, [])
+
+  const shownSlotIds = slotIds.length ? slotIds : preferredSlots
+  const shownRows = shownSlotIds
+    .map((id) => stageRows.find((r) => r.id === id))
+    .filter((r): r is CastRow => !!r)
+  const stageCount = Math.min(3, Math.max(shownRows.length, ghosts.reduce((m, g) => Math.max(m, g.slot + 1), 0)))
   const stageClick = () => {
     if (hidden) { setHidden(false); return }
     if (history || menu || cgOpen) return
@@ -529,34 +702,33 @@ export function PlotStage(props: PlotStageProps) {
       {!hidden ? (
         <div className={css.body} data-vn-reader={mode === 'offline' ? '' : undefined} onClick={stageClick}>
           <>
-              <div className={css.figures} data-count={Math.min(3, figures.length)}>
-                {figures.map((p, i) => (
-                  <div
-                    key={p.id}
-                    className={cx(css.fig, css['fig' + i], speakerId === p.id && css.figOn, castOpen === p.id && css.figOn)}
-                    data-vn-figure={p.id}
-                    role="button"
-                    tabIndex={0}
-                    title={p.name + ' · 点击看台词'}
-                    aria-pressed={castOpen === p.id}
-                    onClick={(e) => { e.stopPropagation(); setCastOpen(p.id) }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setCastOpen(p.id) }
-                    }}
-                  >
-                    {broken[p.id] ? (
-                      <span className={css.figGlyph} style={{ color: inkOf(p.hue) }}>{p.sigil}</span>
-                    ) : (
-                      <img
-                        src={base + 'charimg/cut/' + p.id + '.webp'}
-                        alt={p.name}
-                        onError={() => setBroken((b) => ({ ...b, [p.id]: true }))}
-                      />
-                    )}
-                    <span className={css.figName}>{p.name}</span>
-                  </div>
+              <div className={css.figures} data-count={stageCount} data-vn-figure-total={stageRows.length}>
+                {ghosts.map((g) => (
+                  <StageFigure
+                    key={g.key}
+                    row={g.row}
+                    index={g.slot}
+                    active={false}
+                    ghost
+                    broken={!!broken[g.row.id]}
+                    open={false}
+                    onBroken={(id) => setBroken((b) => ({ ...b, [id]: true }))}
+                    onOpen={() => {}}
+                  />
                 ))}
-                {!figures.length ? (
+                {shownRows.map((p, i) => (
+                  <StageFigure
+                    key={p.id}
+                    row={p}
+                    index={i}
+                    active={speakerId === p.id}
+                    broken={!!broken[p.id]}
+                    open={castOpen === p.id}
+                    onBroken={(id) => setBroken((b) => ({ ...b, [id]: true }))}
+                    onOpen={setCastOpen}
+                  />
+                ))}
+                {!shownRows.length && !ghosts.length ? (
                   <div className={css.noCast}>
                     <span>此刻场上没有登记在场者</span>
                     <span>台词仍会照常推演；名册可在菜单里看。</span>
@@ -808,7 +980,7 @@ export function PlotStage(props: PlotStageProps) {
                 const person = b.kind === 'you' ? OPERATOR_PERSON
                   : b.kind === 'say' ? speakerOf(b.who ?? '') : undefined
                 const name = b.kind === 'you' ? opName : b.kind === 'say'
-                  ? (person?.name ?? '在场者') : '旁白'
+                  ? (person?.name ?? '在场者') : b.kind === 'quote' ? '台词' : '旁白'
                 return (
                   <button
                     key={b.key}
@@ -821,8 +993,8 @@ export function PlotStage(props: PlotStageProps) {
                     onClick={isCur ? () => { setIdx(i); setShown(b.text.length); setHistory(false) } : undefined}
                   >
                     <span className={css.histAva}>
-                      {b.kind === 'narration' || !person ? (
-                        <span className={css.histNarrMark}>{b.kind === 'narration' ? '旁' : '?'}</span>
+                      {b.kind === 'narration' || b.kind === 'quote' || !person ? (
+                        <span className={css.histNarrMark}>{b.kind === 'narration' ? '旁' : b.kind === 'quote' ? '言' : '?'}</span>
                       ) : (
                         <Portrait
                           avatarId={b.kind === 'you' ? OPERATOR_PERSON.id : (b.who ?? '')}

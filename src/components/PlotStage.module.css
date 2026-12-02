@@ -122,27 +122,61 @@
 .fig {
   position: absolute;
   bottom: 0;
-  height: 82%;
+  height: 94%;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  opacity: 0.55;
+  opacity: 0.72;
   cursor: pointer;
   transition: opacity 220ms ease;
 }
-.figOn { opacity: 1; }
+.figOn { opacity: 1; z-index: 2; }
+.figGhost { pointer-events: none; z-index: 1; animation: figOut 240ms ease forwards; }
 .fig:focus-visible { outline: 2px solid var(--steel); outline-offset: 4px; }
+/* 立绘、骨架、名字都收进这一层：换人时整张席位一起淡出，不会只掉半张图。 */
+.figInner {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+/* 这一层贴着图本身收边：名字挂在它的上沿，才不会在矮屏上飘到半空。 */
+.figShot {
+  position: relative;
+  height: min(100%, 78.22vw);
+  aspect-ratio: 9 / 16;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 8px;
+  box-sizing: border-box;
+}
+.figShotBroken { height: auto; aspect-ratio: auto; padding-bottom: 0; }
 .fig img {
   display: block;
-  height: calc(100% - 24px);
-  width: auto;
-  max-width: 40vw;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   object-position: bottom center;
 }
+.figImg { opacity: 0; transition: opacity 260ms ease; }
+.figImgOn { opacity: 1; }
+.figSkeleton {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(28vw, 250px);
+  height: 72%;
+  border: 1px solid var(--line-2);
+  background: linear-gradient(100deg, var(--bg-2) 18%, var(--bg-1) 42%, var(--bg-2) 66%);
+  background-size: 220% 100%;
+  animation: figShimmer 1.15s linear infinite;
+}
 .figName {
   position: absolute;
-  top: 0;
+  top: -24px;
   left: 50%;
   transform: translateX(-50%);
   padding: 2px 8px;
@@ -153,20 +187,22 @@
   white-space: nowrap;
 }
 .figGlyph {
-  width: 150px;
-  height: 190px;
+  width: 220px;
+  height: 320px;
   display: grid;
   place-items: center;
   border: 1px solid var(--line-2);
-  font-size: 28px;
+  font-size: 40px;
   font-weight: 600;
 }
-.figures[data-count='1'] .fig0 { left: 50%; transform: translateX(-50%); height: 86%; }
-.figures[data-count='2'] .fig0 { left: 8%; height: 78%; }
-.figures[data-count='2'] .fig1 { right: 8%; height: 84%; }
-.figures[data-count='3'] .fig0 { left: 2%; height: 74%; }
-.figures[data-count='3'] .fig1 { left: 50%; transform: translateX(-50%); height: 86%; }
-.figures[data-count='3'] .fig2 { right: 2%; height: 74%; }
+.figures[data-count='1'] .fig0 { left: 50%; transform: translateX(-50%); height: 96%; }
+.figures[data-count='2'] .fig0 { left: 5%; height: 86%; }
+.figures[data-count='2'] .fig1 { right: 5%; height: 92%; }
+.figures[data-count='3'] .fig0 { left: 0; height: 80%; }
+.figures[data-count='3'] .fig1 { left: 50%; transform: translateX(-50%); height: 92%; }
+.figures[data-count='3'] .fig2 { right: 0; height: 80%; }
+@keyframes figShimmer { to { background-position: -120% 0; } }
+@keyframes figOut { to { opacity: 0; } }
 
 .noCast {
   position: absolute;
@@ -758,14 +794,16 @@
   .ask { height: 40px; }
   .send { flex-basis: 72px; }
 
-  .figures[data-count='1'] .fig0 { height: 72%; }
-  .figures[data-count='1'] .fig img { max-width: 92vw; }
-  .figures[data-count='2'] .fig0 { left: 2%; height: 60%; }
-  .figures[data-count='2'] .fig1 { right: 2%; height: 64%; }
-  .figures[data-count='3'] .fig0 { left: 0; height: 56%; }
-  .figures[data-count='3'] .fig1 { height: 66%; }
-  .figures[data-count='3'] .fig2 { right: 0; height: 56%; }
-  .fig img { max-width: 46vw; }
+  .figures[data-count='1'] .fig0 { height: 88%; }
+  .figures[data-count='1'] .fig img { max-width: 88vw; }
+  .figures[data-count='2'] .fig0 { left: 1%; height: 76%; }
+  .figures[data-count='2'] .fig1 { right: 1%; height: 82%; }
+  .figures[data-count='3'] .fig0 { left: 0; height: 70%; }
+  .figures[data-count='3'] .fig1 { height: 82%; }
+  .figures[data-count='3'] .fig2 { right: 0; height: 70%; }
+  .figShot { height: min(100%, 85.33vw); }
+  .figSkeleton { width: 34vw; }
+  .figGlyph { width: 130px; height: 190px; font-size: 30px; }
   .figName { font-size: 11px; }
 
   .options, .canonOptions { width: 100%; }
@@ -806,6 +844,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .fig { transition: none; }
+  .figImg { transition: none; }
+  .figSkeleton { animation: none; }
+  .figGhost { animation: none; opacity: 0; }
   .caret { animation: none; }
 }
 
