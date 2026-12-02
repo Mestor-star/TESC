@@ -93,7 +93,6 @@ interface Beat {
   text: string
   time: string
   live?: boolean
-  bridge?: boolean
 }
 
 interface Named {
@@ -120,22 +119,16 @@ function beatsOf(log: ChatMsg[]): Beat[] {
     const rows = (m.text ?? '').replace(/\r\n?/g, '\n').split('\n').map((s) => s.trim()).filter(Boolean)
     rows.forEach((t, i) => {
       const key = m.id + '#' + i
-      /* 幕间承接是本地写下的旁白，不按「名字：」认人 —— 否则上一段尾巴若带着人名，
-         这一句会被误标成那个角色的台词。 */
-      if (m.meta?.bridge) {
-        out.push({ key, msgId: m.id, kind: 'narration', who: null, text: t, time: m.time ?? '', bridge: true })
-        return
-      }
       if (m.from === 'user') {
-        out.push({ key, msgId: m.id, kind: 'you', who: null, text: t, time: m.time ?? '', bridge: !!m.meta?.bridge })
+        out.push({ key, msgId: m.id, kind: 'you', who: null, text: t, time: m.time ?? '' })
         return
       }
       const hit = NAMED.find((p) => p.names.some((n) => n && (t.startsWith(n + '：') || t.startsWith(n + ':'))))
       if (hit) {
         const prefix = hit.names.find((n) => n && (t.startsWith(n + '：') || t.startsWith(n + ':')))!
-        out.push({ key, msgId: m.id, kind: 'say', who: hit.id, text: t.slice(prefix.length + 1).trim(), time: m.time ?? '', bridge: !!m.meta?.bridge })
+        out.push({ key, msgId: m.id, kind: 'say', who: hit.id, text: t.slice(prefix.length + 1).trim(), time: m.time ?? '' })
       } else {
-        out.push({ key, msgId: m.id, kind: 'narration', who: null, text: t, time: m.time ?? '', bridge: !!m.meta?.bridge })
+        out.push({ key, msgId: m.id, kind: 'narration', who: null, text: t, time: m.time ?? '' })
       }
     })
   }
@@ -204,12 +197,8 @@ export function PlotStage(props: PlotStageProps) {
   /* 离线通读不另开一套版式：原文照样切拍，走同一个舞台与对话匣。
      只有这一处决定「拍子从哪儿来」——在线取会话账，离线取本段原文。 */
   const script = useMemo(() => {
-    if (mode !== 'offline') return beatsOf(log)
-    /* 离线读原文时，本段开头可能有一句上一段留下的幕间承接：它不是原文，所以先单独取出来，
-       永远排在本段原文之前；原文载入失败也照样先给出这一句，别让下一幕从头就是空的。 */
-    const bridge = beatsOf(log.filter((m) => m.meta?.bridge))
-    const raw = offState.state === 'ok' && offState.text ? offlineBeats(offState.text) : []
-    return [...bridge, ...raw]
+    if (mode === 'offline') return offState.state === 'ok' && offState.text ? offlineBeats(offState.text) : []
+    return beatsOf(log)
   }, [mode, offState.state, offState.text, log])
   const beats = useMemo<Beat[]>(() => {
     const live = mode === 'online' ? liveText.trim() : ''
@@ -243,7 +232,7 @@ export function PlotStage(props: PlotStageProps) {
   const speakerId = cur?.kind === 'say' ? cur.who : null
   const plate = cur ? (cur.kind === 'you' ? opName : cur.kind === 'say'
     ? (personOf(cur.who ?? '')?.name ?? VOICE_ONLY.find((p) => p.id === cur.who)?.name ?? '在场者')
-    : cur.bridge ? '幕间' : '旁白') : ''
+    : '旁白') : ''
   const atEnd = beats.length > 0 && idx >= beats.length - 1
   const shownOptions = options.slice(0, 3)
   const optionsHere = mode === 'online' && atEnd && shownOptions.length > 0 && !busy
@@ -589,7 +578,7 @@ export function PlotStage(props: PlotStageProps) {
                     <p>{concluded.digest}</p>
                     <div className={css.cardActs}>
                       <button className={css.btnPrimary} data-vn-next-ev onClick={onAdvanceConcluded} disabled={busy}>
-                        进入下一事件 <ArrowRight size={14} weight="bold" />
+                        前往下一幕 <ArrowRight size={14} weight="bold" />
                       </button>
                       <button className={css.btn} onClick={onViewRecords}>查看记录</button>
                     </div>
@@ -688,7 +677,7 @@ export function PlotStage(props: PlotStageProps) {
                   </div>
                 ) : null}
 
-                <div className={css.box} data-vn-box data-vn-bridge={cur?.bridge ? '1' : undefined} onClick={(e) => { e.stopPropagation(); stageClick() }}>
+                <div className={css.box} data-vn-box onClick={(e) => { e.stopPropagation(); stageClick() }}>
                   <div className={css.plate} data-vn-speaker>{cur ? plate : '舞台'}</div>
                   <div className={cx(css.line, cur?.kind === 'narration' && css.lineNarr)} data-vn-line>
                     {cur ? (

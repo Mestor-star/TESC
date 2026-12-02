@@ -159,16 +159,16 @@ const AUTO_OPEN_THRU = 'v1-3'
 const AUTO_OPEN_THRU_IDX = TIMELINE.findIndex((e) => e.id === AUTO_OPEN_THRU)
 
 /**
- * 「进入下一事件」时，要不要顺手让导演替**下一段**生成一段衔接开场。
+ * 「前往下一幕」时，让导演替**下一幕**写一段衔接开场。
  *
- * 关着（现行）：收束只做收束的事 —— 写记录、推进到下一段，然后停。下一段要不要
- * 开篇、从哪儿接，等观测者自己开口。开着的那一趟很吃上文：它把上一段的收束摘要
- * 连同下一段的大纲再喂一遍，还抢先替下一段定了调；这与上面 AUTO_OPEN_THRU 那条
- * 规矩（序章与第 1 话之后一律等操作员发话）也是打架的。
+ * 这是在线推演的口径：上一段刚收束，下一段的第一句要接着它的余波写，
+ * 而不是把舞台清空、等操作员重新开口。离线通读不走这一条 —— 那边读的是
+ * 已收录的原文，不另写承接。
  *
- * 要恢复：改成 true 即可 —— `advanceFromConcluded` 里那一段仍在原处候着。
+ * 这一趟很吃上文：它把上一段的收束摘要连同下一幕的大纲再喂一遍。
+ * `advanceFromConcluded` 里用 `skipAutoOpen` 按住自动开场，避免两趟抢跑。
  */
-const BRIDGE_ON_ADVANCE = false
+const BRIDGE_ON_ADVANCE = true
 
 /** 进入一个尚无会话的事件时，喂给导演的「开场请求」（不入历史） */
 const OPEN_PROMPT =
@@ -263,31 +263,6 @@ function loadLogs(): Record<string, ChatMsg[]> {
 
 function idFor(): string {
   return `${Date.now().toString(36)}::${Math.random().toString(36).slice(2, 6)}`
-}
-
-/** 取概述的头/尾若干句；只从项目已经写好的概述里取，不拆原文句子照搬。 */
-function edgeSentences(text: string, edge: 'head' | 'tail', max = 1): string {
-  const sents = text.replace(/\s+/g, ' ').trim().split(/(?<=[。！？!?…])/).map((s) => s.trim()).filter(Boolean)
-  return (edge === 'head' ? sents.slice(0, max) : sents.slice(-max)).join('')
-}
-
-/** 幕间里的破折号一律收成逗号：这是终端现写的句子，不跟着原文的排版走。 */
-function tidyBridge(text: string): string {
-  return text.replace(/——|--/g, '，').replace(/，{2,}/g, '，').replace(/^[，。]/, '').trim()
-}
-
-/**
- * 离线推进到下一幕时的幕间承接。
- *
- * 不叫模型：离线本来就没有通道。取上一段概述的收尾一句、下一段的地点与时间、
- * 下一段概述的开头一句，拼成一小步过渡。取的是概述不是原文，避免把上一段
- * 或下一段的原句直接搬过来。
- */
-function bridgeOpeningOf(prev: TimelineEvent, next: TimelineEvent): string {
-  const before = tidyBridge(edgeSentences(prev.summary, 'tail'))
-  const head = tidyBridge([next.place, next.day].filter(Boolean).join(' · '))
-  const after = tidyBridge(edgeSentences(next.summary, 'head'))
-  return [before, head ? head + '。' : '', after].filter(Boolean).join('\n\n')
 }
 
 /**
@@ -1169,7 +1144,7 @@ export function Plot() {
         // 期间不锁输入——直接继续回话即视为留在本事件，取消收束标记（未归档故无副作用）。
         applyConcluded({ evId, title: ev?.title ?? evId, digest: digest || ev?.summary || '', diverged: fx.diverged })
         setLastEnded({ id: evId, title: ev?.title ?? evId, digest: digest || ev?.summary || '', diverged: fx.diverged, mode: 'online' })
-        push('decode', '事件收束', '结尾叙述已完整上屏：点「进入下一事件」写入记录并衔接下一段；亦可继续回话留在本事件。', false)
+        push('decode', '事件收束', '结尾叙述已完整上屏：点「前往下一幕」写入记录，并让导演写下一幕的承接开场；亦可继续回话留在本事件。', false)
         return
       }
       if (fx.diverged) {
@@ -1803,7 +1778,7 @@ export function Plot() {
     const nextEv = nextEpisodeAfter(ev.id, epDone)
     // 时钟顺延：下一段的 day 与本段不同时才走（见 advanceByDayGap）
     advanceByDayGap(ev, nextEv)
-    if (BRIDGE_ON_ADVANCE && nextEv && showOnline && ready) {
+    if (BRIDGE_ON_ADVANCE && nextEv && !isFreeId(nextEv.id) && showOnline && ready) {
       const lastUser = [...(logs[ev.id] ?? [])].reverse().find((m) => m.from === 'user')?.text
       skipAutoOpen.current = true // 先按住自动开场，避免抢跑
       try {
@@ -2009,15 +1984,6 @@ export function Plot() {
     const next = nextEpisodeAfter(ev.id, epDone)
     applyConcluded(null)
     completeEvent(ev.id, ev.summary, 'offline')
-    /* 下一幕开口之前，先留一句从上一段接过来的幕间。它不是原文，所以写进会话账时带 bridge 标记，
-       舞台把它标成「幕间」；自由段没有原文可读，也没有下一段可言，不写。 */
-    if (next && !isFreeId(next.id)) {
-      const already = (currentLogs()[next.id] ?? []).some((m) => m.meta?.bridge)
-      if (!already) {
-        const text = bridgeOpeningOf(ev, next)
-        if (text) appendMsg(next.id, { id: idFor(), from: 'them', text, time: clock(), meta: { bridge: true } })
-      }
-    }
     skipAutoOpen.current = false
     setLastEnded({ id: ev.id, title: ev.title, digest: ev.summary, diverged: false, mode: 'offline' })
     advanceByDayGap(ev, next)
@@ -2931,7 +2897,7 @@ export function Plot() {
                         onClick={() => void advanceFromConcluded()}
                         title="写入记录并推进到下一事件，自动生成衔接开场"
                       >
-                        进入下一事件 <ArrowRight size={13} weight="bold" />
+                        前往下一幕 <ArrowRight size={13} weight="bold" />
                       </button>
                       <button className="btn btn--ghost" style={{ fontSize: 12 }} onClick={() => navigate('saga')}>
                         查看记录
@@ -2950,7 +2916,7 @@ export function Plot() {
                   </div>
                   <div className={css.concludedDigest} title={concluded.digest}>{concluded.digest}</div>
                   <span className={css.concludedNote}>
-                    {concluded.diverged ? '分歧路线 · ' : ''}结尾叙述已完整上屏。点「进入下一事件」即写入记录并衔接下一段；正文不会消失，也可继续发话留在此事件。
+                    {concluded.diverged ? '分歧路线 · ' : ''}结尾叙述已完整上屏。点「前往下一幕」即写入记录，并让导演写下一幕的承接开场；正文不会消失，也可继续发话留在此事件。
                   </span>
                 </div>
               ) : null}
@@ -3060,7 +3026,7 @@ export function Plot() {
             <div className={css.offBody}>
               {cfgMain !== undefined && !ready ? (
                 <div className={css.offNote}>
-                  <b>离线通读</b> 主线通道未配置，故按「原剧本逐段直读」模式呈现当前事件的真实原文；读完点下方按钮前往下一幕，终端会在开头补一句承接。
+                  <b>离线通读</b> 主线通道未配置，故按「原剧本逐段直读」模式呈现当前事件的真实原文；读完点下方按钮前往下一幕。
                 </div>
               ) : null}
               <div className={css.offSummary}>

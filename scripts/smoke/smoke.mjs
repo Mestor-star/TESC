@@ -159,8 +159,8 @@ async function waitSeq(target) {
 }
 const pageHas = (t) => `document.body && document.body.innerText.includes(${JSON.stringify(t)})`
 const clickTxt = (t) => `(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent&&x.textContent.includes(${JSON.stringify(t)}));if(!b)return false;b.click();return true})()`
-/* P2（改动A）：收束栏出现 → 点「进入下一事件」才写记录并推进 */
-const concludedGo = () => ev(`(()=>{const b=[...document.querySelectorAll('[data-concluded] button')].find(x=>x.textContent&&x.textContent.includes('进入下一事件'));if(!b)return false;b.click();return true})()`)
+/* P2（改动A）：收束栏出现 → 点「前往下一幕」才写记录并推进 */
+const concludedGo = () => ev(`(()=>{const b=[...document.querySelectorAll('[data-concluded] button')].find(x=>x.textContent&&x.textContent.includes('前往下一幕'));if(!b)return false;b.click();return true})()`)
 
 /* 开屏（2026-09-16 后段流程改版）：开场标题屏 →「点击进入游戏」→ 标题菜单
    →（接入序列约 2s）→ 终端挂载。
@@ -395,6 +395,7 @@ plotReplies.push(
   '【DIR1】海面被一道苍蓝的「影」撕开，漆黑少女的笑声沉进浪里，货船的甲板碎成星屑。\n\n—— 事件指令 ——\n```json\n{"digest":"货船的夜色被苍蓝之影撕开。言万心叶坠海自救，救起不会游泳的拉法，并同自称魔王的少女立下「看看是你先抵达青春，还是我先抵达终焉」之约。","eventDone":true}\n```',
   '【DIR2】女神神殿的谎言在突击队的炮火下塌成星尘，露娜拼死指向的那句「快逃」，成了言万心叶第一次读到的真心。\n\n—— 事件指令 ——\n```json\n{"digest":"神殿骗局被砸碎。露娜获救，突击队收队。言万心叶第一次尝到被同伴接住的滋味。","eventDone":true}\n```',
   '【DIR3】骑士的刀锋停在心叶眼前。他护在露娜身前，断锁骨、夺枪、读心成底牌——会长艾莉芙笑着拍板：苍之学园，收下你们了。\n\n—— 事件指令 ——\n```json\n{"digest":"在异端审问室的刀剑下，言万心叶护住露娜并以底牌赢得裁定。两人以「苍之学园体验入学」名义被收留，正式成为终末停滞委员会的一员。","eventDone":true}\n```',
+  '【BRIDGE4】门在身后合上，走廊的灯还没有全亮。她把终端往怀里收了收，先一步往观星台去。\n\n—— 事件指令 ——\n```json\n{"flag":{"bridge_ok":true}}\n```',
   '【DIR4】世界观与「欢迎会」。艾莉芙说起宇宙与「终末」，小柴拉着两人逛集市，宿舍里飘起晚饭的香气。\n（本回合无指令——用于验证未解析提示与补发按钮）',
   '【DIR5】心叶放下碗筷，屋里的灯把四个人的影子拉得很长。\n\n—— 事件指令 ——\n```json\n{"flag":{"resend_ok":true}}\n```',
   /* DIR6 / DIR7 / DIR7b 连着三条「无指令」：自动补收**问两次**（第二次会把模型自己
@@ -705,9 +706,9 @@ try {
   await poll(`(()=>{const e=document.querySelector('[data-event]');return e&&e.getAttribute('data-event')==='v1-2'&&e.textContent.length>500})()`, 30000, 'A v1-2 after archive')
   st = await state()
   ok('A2 归档 v1-1 → 记录1/offline', st.rec.length === 1 && st.rec[0].id === 'v1-1' && st.rec[0].mode === 'offline' && st.rec[0].ts > 0, JSON.stringify(st.rec))
-  const a2b = await ev(`(()=>{const b=document.querySelector('[data-vn-box]');const r=JSON.parse(localStorage.getItem('zts-plot:v1')||'{}');const m=(r['v1-2']||[]).find(x=>x.meta&&x.meta.bridge);return {attr:b?b.getAttribute('data-vn-bridge'):null,len:m?(m.text||'').length:0}})()`)
-  ok('A2b 离线归档后在下一幕开头写下一句幕间承接（标成幕间，不冒充原文）',
-    a2b.attr === '1' && a2b.len > 20, JSON.stringify(a2b))
+  const a2b = await ev(`(()=>{const b=document.querySelector('[data-vn-box]');const r=JSON.parse(localStorage.getItem('zts-plot:v1')||'{}');return {attr:b?b.getAttribute('data-vn-bridge'):null,msgs:(r['v1-2']||[]).length}})()`)
+  ok('A2b 离线推进不写承接开场（下一段只读原文）',
+    a2b.attr === null && a2b.msgs === 0, JSON.stringify(a2b))
   ok('A3 v1-1 后仍未解锁', st.unlocked === false, 'unlocked=' + st.unlocked)
   // 归档 v1-2, v1-3
   await goto('前往下一幕'); await poll(`(()=>{const e=document.querySelector('[data-event]');return e&&e.getAttribute('data-event')==='v1-3'&&e.textContent.length>500})()`, 30000, 'A v1-3')
@@ -751,8 +752,8 @@ try {
   const bodyB = await ev(`document.body.innerText`)
   ok('B5 徽标显示 旧档回填', (bodyB.split('旧档回填').length - 1) >= 4, '')
 
-  /* ============ Phase C：在线推演（stub）→ 收束停留(不自动归档) → 点「进入下一事件」手动推进 + 短信羁绊 clamp ============ */
-  console.log('\n[Phase C] 在线推演 → 收束停留 / 手动进入下一事件 / 自动衔接开场 / 未解析补发 / SMS clamp')
+  /* ============ Phase C：在线推演（stub）→ 收束停留(不自动归档) → 点「前往下一幕」手动推进 + 短信羁绊 clamp ============ */
+  console.log('\n[Phase C] 在线推演 → 收束停留 / 手动前往下一幕 / 自动衔接开场 / 未解析补发 / SMS clamp')
   await ev(`localStorage.clear()`)
   await clearIDB()
   await seedApi('main', `http://127.0.0.1:${STUB_PORT}`, 'stub')
@@ -775,7 +776,7 @@ try {
   ok('C2 叙述已写入 v1-1 会话且指令剥离', log1.includes('【DIR1】') && !log1.includes('```') && !log1.includes('eventDone'), '')
 
   /* 收束栏必须**活在视图之外**。视图是按 case 换的 lazy chunk，切去「低语者日志」
-     那一下 Plot 整个卸载 —— 收束栏与「进入下一事件」若只住在组件 state 里，切回来就没了
+     那一下 Plot 整个卸载 —— 收束栏与「前往下一幕」若只住在组件 state 里，切回来就没了
      （2026-10-20 撞见的那个 bug）。这一条钉住落盘读回：往返一趟，栏与文案一字不差。 */
   const barText = () => ev(`(()=>{const e=document.querySelector('[data-concluded]');return e?e.innerText:''})()`)
   const barBefore = await barText()
@@ -785,15 +786,15 @@ try {
   await poll(`!!document.querySelector('[data-concluded]')`, 15000, 'C bar after view round-trip')
   const barAfter = await barText()
   ok('C2c 收束栏跨视图保留（切低语者日志再切回，按钮/文案/digest 一字不差）',
-    barAfter.includes('进入下一事件') && barAfter.includes('本事件已收束') && barAfter === barBefore,
+    barAfter.includes('前往下一幕') && barAfter.includes('本事件已收束') && barAfter === barBefore,
     JSON.stringify({ barBefore, barAfter }))
 
-  // 点「进入下一事件」→ 此刻才写记录；同时自动为 v1-2 生成衔接开场（req2 eventDone → v1-2 收束栏现）
+  // 点「前往下一幕」→ 此刻才写记录；同时自动为 v1-2 生成衔接开场（req2 eventDone → v1-2 收束栏现）
   await concludedGo()
-  await poll(`(${wState}).rec.length===1`, 40000, 'C v1-1 archived (进入下一事件)')
+  await poll(`(${wState}).rec.length===1`, 40000, 'C v1-1 archived (前往下一幕)')
   st = await state()
   ok('C2b 点按后归档 v1-1（online · ts>0）', st.rec.length === 1 && st.rec[0].mode === 'online' && st.rec[0].ts > 0, JSON.stringify(st.rec))
-  // v1-2 / v1-3：同样收束栏 → 点「进入下一事件」推进（各自衔接开场已自动发往下一事件）
+  // v1-2 / v1-3：同样收束栏 → 点「前往下一幕」推进（各自衔接开场已自动发往下一事件）
   // 注：v1-1/v1-2 的「上一事件已收束」横幅只在各自推进到衔接回执(下一段 eventDone)落定前闪现，
   //     是瞬时态；等到 v1-4 的 DIR4（叙述-only·无指令）后横幅才会稳定 —— 故横幅断言放在 C5b。
   for (const want of ['v1-2', 'v1-3']) {
@@ -805,17 +806,16 @@ try {
   st = await state()
   ok('C3 三段全部在线归档', st.rec.length === 3 && st.rec.every((r) => r.mode === 'online'), JSON.stringify(st.rec))
   ok('C4 v1-3 后解锁', st.unlocked === true, 'unlocked=' + st.unlocked)
-  /* 进入下一事件**不再**替下一段自动生成。从前这里还会顺手跑一趟「衔接开场」
-     （把上一段的收束摘要连同大纲再喂一遍，让导演直接写出 v1-4 的开场）——
-     那一趟很吃上文，也抢在观测者之前替下一段定了调，与「序章与第 1 话之后
-     一律等操作员发话」那条规矩打架，现已关掉（见 Plot 的 BRIDGE_ON_ADVANCE）。
-     这里钉住的就是这一条：收束只写记录、推进焦点，那一格该是空的，
-     屏幕上也不该冒出「未解析到事件指令」（那是导演回执来了却没带指令才有的提示）。 */
-  await sleep(1200) // 留出一点时间：真有自动那一趟，这会儿该冒头了
-  const cIdle4 = await ev(`(()=>({narr:document.querySelectorAll('[data-narration]').length,
-    notice:document.body.innerText.includes('未解析到事件指令')}))()`)
-  ok('C4b 进入下一事件不再自动生成（收束到此为止：那一格是空的，也没冒未解析提示）',
-    cIdle4.narr === 0 && cIdle4.notice === false, JSON.stringify(cIdle4))
+  /* 前往下一幕**会**替下一段自动生成：把上一段的收束摘要连同下一幕的大纲喂给导演，
+     让它接着余波写一段承接开场。这一条钉住的就是「在线是这样」——
+     收束不只写记录、推进焦点，下一幕的第一屏应该已经有导演写下的叙述。 */
+  await poll(`document.body.innerText.includes('【BRIDGE4】')`, 40000, 'C v1-4 bridge opening')
+  await sleep(1000) // 等这一趟流式回执收尾，别在 busy 里发下一回合
+  const cBridge4 = await ev(`(()=>({narr:document.querySelectorAll('[data-narration]').length,
+    notice:document.body.innerText.includes('未解析到事件指令'),
+    bar:!!document.querySelector('[data-concluded]')}))()`)
+  ok('C4b 前往下一幕：导演自动为下一幕写承接开场（v1-4 有叙述 · 无收束 · 无缺指令提示）',
+    cBridge4.narr > 0 && cBridge4.notice === false && cBridge4.bar === false, JSON.stringify(cBridge4))
 
   /* 头一句由操作员来说。这一趟回执是叙述-only（无指令）→ 终端当场自动补收一次
      （只问指令、不重写正文）→ 拿到 flag，不必玩家先意识到缺了什么、再去点按钮。 */
@@ -995,14 +995,14 @@ try {
     if(!el)return null;return {text:el.innerText, hasAvatar:!!el.querySelector('[role="img"]')}})()`)
   ok('E5b 台词行渲染为角色左气泡（data-say-for=luna 含头像+台词）',
     !!sayB && sayB.hasAvatar === true && (sayB.text || '').includes('风向变了'), JSON.stringify(sayB))
-  // 点「进入下一事件」→ v1-1 此刻才归档；随后自动为 v1-2 生成衔接开场并收束（标签 digest 落记录）
+  // 点「前往下一幕」→ v1-1 此刻才归档；随后自动为 v1-2 生成衔接开场并收束（标签 digest 落记录）
   await concludedGo()
-  await poll(`(${wState}).rec.length===1`, 40000, 'E v1-1 archived (进入下一事件)')
+  await poll(`(${wState}).rec.length===1`, 40000, 'E v1-1 archived (前往下一幕)')
   ok('E6 收束记录 digest 来自 <vars>（点按时刻才写）', ((await state()).rec[0] && (await state()).rec[0].mode === 'online') && (await recDigest('v1-1')).includes('E自动开场'), await recDigest('v1-1'))
   // 自动衔接开场到 v1-2（E2 eventDone → v1-2 收束栏现）→ 再点按归档 v1-2
   await poll(`!!document.querySelector('[data-concluded]')`, 30000, 'E v1-2 concluded (bridge)')
   await concludedGo()
-  await poll(`(${wState}).rec.length===2`, 40000, 'E v1-2 archived (进入下一事件)')
+  await poll(`(${wState}).rec.length===2`, 40000, 'E v1-2 archived (前往下一幕)')
   // 自动衔接 v1-3：E3 为叙述-only（无指令）→ v1-3 就位未归档、提示可补发（rec=2 · eSeq=3）
   await poll(`document.body.innerText.includes('上一回未解析到事件指令') || document.body.innerText.includes('要求补发指令')`, 30000, 'E v1-3 no-directive notice')
   ok('E6b v1-2 归档后自动衔接 v1-3（未归档 · eSeq=3 · rec=2）', eSeq === 3 && (await state()).rec.length === 2, 'eSeq=' + eSeq + ' rec=' + (await state()).rec.length)

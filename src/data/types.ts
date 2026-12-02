@@ -233,8 +233,6 @@ export interface ChatMsgMeta {
   battle?: boolean
   /** 群聊发言者名（单聊为空；群聊里谁是这一句的作者） */
   who?: string
-  /** 幕间承接：离线推进到下一段时，本地按上一段原文尾巴与下一段设定写下的开场白 */
-  bridge?: boolean
 }
 
 export interface ChatMsg {
