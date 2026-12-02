@@ -265,6 +265,31 @@ function idFor(): string {
   return `${Date.now().toString(36)}::${Math.random().toString(36).slice(2, 6)}`
 }
 
+/** 取概述的头/尾若干句；只从项目已经写好的概述里取，不拆原文句子照搬。 */
+function edgeSentences(text: string, edge: 'head' | 'tail', max = 1): string {
+  const sents = text.replace(/\s+/g, ' ').trim().split(/(?<=[。！？!?…])/).map((s) => s.trim()).filter(Boolean)
+  return (edge === 'head' ? sents.slice(0, max) : sents.slice(-max)).join('')
+}
+
+/** 幕间里的破折号一律收成逗号：这是终端现写的句子，不跟着原文的排版走。 */
+function tidyBridge(text: string): string {
+  return text.replace(/——|--/g, '，').replace(/，{2,}/g, '，').replace(/^[，。]/, '').trim()
+}
+
+/**
+ * 离线推进到下一幕时的幕间承接。
+ *
+ * 不叫模型：离线本来就没有通道。取上一段概述的收尾一句、下一段的地点与时间、
+ * 下一段概述的开头一句，拼成一小步过渡。取的是概述不是原文，避免把上一段
+ * 或下一段的原句直接搬过来。
+ */
+function bridgeOpeningOf(prev: TimelineEvent, next: TimelineEvent): string {
+  const before = tidyBridge(edgeSentences(prev.summary, 'tail'))
+  const head = tidyBridge([next.place, next.day].filter(Boolean).join(' · '))
+  const after = tidyBridge(edgeSentences(next.summary, 'head'))
+  return [before, head ? head + '。' : '', after].filter(Boolean).join('\n\n')
+}
+
 /**
  * 后台推演：正文一律经这里落盘。
  * 观测者切去别的模块时本视图已卸载，setLogs 变成空操作 —— 但这一句仍把模型返回的
@@ -1981,11 +2006,21 @@ export function Plot() {
   const finishOffline = () => {
     if (!focusEv) return
     const ev = focusEv
+    const next = nextEpisodeAfter(ev.id, epDone)
     applyConcluded(null)
     completeEvent(ev.id, ev.summary, 'offline')
+    /* 下一幕开口之前，先留一句从上一段接过来的幕间。它不是原文，所以写进会话账时带 bridge 标记，
+       舞台把它标成「幕间」；自由段没有原文可读，也没有下一段可言，不写。 */
+    if (next && !isFreeId(next.id)) {
+      const already = (currentLogs()[next.id] ?? []).some((m) => m.meta?.bridge)
+      if (!already) {
+        const text = bridgeOpeningOf(ev, next)
+        if (text) appendMsg(next.id, { id: idFor(), from: 'them', text, time: clock(), meta: { bridge: true } })
+      }
+    }
     skipAutoOpen.current = false
     setLastEnded({ id: ev.id, title: ev.title, digest: ev.summary, diverged: false, mode: 'offline' })
-    advanceByDayGap(ev, nextEpisodeAfter(ev.id, epDone))
+    advanceByDayGap(ev, next)
     push('decode', '事件收束 · 已写入记录', `${ev.title}（离线通读）`, false)
   }
 
@@ -3025,7 +3060,7 @@ export function Plot() {
             <div className={css.offBody}>
               {cfgMain !== undefined && !ready ? (
                 <div className={css.offNote}>
-                  <b>离线通读</b> 主线通道未配置，故按「原剧本逐段直读」模式呈现当前事件的真实原文；读完点下方按钮归档并推进。
+                  <b>离线通读</b> 主线通道未配置，故按「原剧本逐段直读」模式呈现当前事件的真实原文；读完点下方按钮前往下一幕，终端会在开头补一句承接。
                 </div>
               ) : null}
               <div className={css.offSummary}>
@@ -3052,7 +3087,7 @@ export function Plot() {
                   {offState.id === focusEv.id && offState.text ? `本段原文 · 约 ${offState.text.replace(/\s/g, '').length} 字` : '读毕原文后归档'}
                 </span>
                 <button className="btn btn--primary" style={{ fontSize: 12 }} onClick={finishOffline}>
-                  <Check size={14} weight="bold" /> 读毕本段 · 写入记录并推进
+                  <Check size={14} weight="bold" /> 前往下一幕
                 </button>
               </div>
             </div>

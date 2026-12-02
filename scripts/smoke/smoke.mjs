@@ -701,14 +701,17 @@ try {
   let st = await state()
   ok('A1 初始无记录', st.rec.length === 0, JSON.stringify(st.rec))
   // 归档 v1-1
-  await goto('读毕本段')
+  await goto('前往下一幕')
   await poll(`(()=>{const e=document.querySelector('[data-event]');return e&&e.getAttribute('data-event')==='v1-2'&&e.textContent.length>500})()`, 30000, 'A v1-2 after archive')
   st = await state()
   ok('A2 归档 v1-1 → 记录1/offline', st.rec.length === 1 && st.rec[0].id === 'v1-1' && st.rec[0].mode === 'offline' && st.rec[0].ts > 0, JSON.stringify(st.rec))
+  const a2b = await ev(`(()=>{const b=document.querySelector('[data-vn-box]');const r=JSON.parse(localStorage.getItem('zts-plot:v1')||'{}');const m=(r['v1-2']||[]).find(x=>x.meta&&x.meta.bridge);return {attr:b?b.getAttribute('data-vn-bridge'):null,len:m?(m.text||'').length:0}})()`)
+  ok('A2b 离线归档后在下一幕开头写下一句幕间承接（标成幕间，不冒充原文）',
+    a2b.attr === '1' && a2b.len > 20, JSON.stringify(a2b))
   ok('A3 v1-1 后仍未解锁', st.unlocked === false, 'unlocked=' + st.unlocked)
   // 归档 v1-2, v1-3
-  await goto('读毕本段'); await poll(`(()=>{const e=document.querySelector('[data-event]');return e&&e.getAttribute('data-event')==='v1-3'&&e.textContent.length>500})()`, 30000, 'A v1-3')
-  await goto('读毕本段'); await poll(`(()=>{const e=document.querySelector('[data-event]');return e&&e.getAttribute('data-event')==='v1-4'&&e.textContent.length>500})()`, 30000, 'A v1-4')
+  await goto('前往下一幕'); await poll(`(()=>{const e=document.querySelector('[data-event]');return e&&e.getAttribute('data-event')==='v1-3'&&e.textContent.length>500})()`, 30000, 'A v1-3')
+  await goto('前往下一幕'); await poll(`(()=>{const e=document.querySelector('[data-event]');return e&&e.getAttribute('data-event')==='v1-4'&&e.textContent.length>500})()`, 30000, 'A v1-4')
   st = await state()
   ok('A4 归档三段 → 记录3', st.rec.length === 3 && st.rec.every((r) => r.mode === 'offline'), JSON.stringify(st.rec))
   ok('A5 v1-3 完成 → 已解锁', st.unlocked === true, 'unlocked=' + st.unlocked)
@@ -3253,7 +3256,7 @@ try {
      是本终端留的自由时间（见 lib/freetime.ts）。这一相量的是界面上那一半：
 
        · 段头认出它来（FREE TIME · 不冠「EVENT / v2-1」那种话数编号）；
-       · 离线视图**没有原文可读**（它不是原作里的一段），且不摆「读毕本段」；
+       · 离线视图**没有原文可读**（它不是原作里的一段），且不摆「前往下一幕」；
        · 收束**不走事件指令**：那一格上没有 `data-concluded`，只有右栏一枚
          「进入下一卷」按钮（用户口径：「不是事件指令，而是一个按钮」）；
        · 按下去之后：指针落到 v2-1，`free:v1` 进了 epDone，但**低语者日志不多一条**
@@ -3298,7 +3301,7 @@ try {
   ok('U5 进度只数主线（9 段，不是 10 —— 自由段不许让进度条虚涨）',
     uBar.chip.startsWith('9/57'), uBar.chip)
 
-  /* 离线视图：这一格没有原文可读，也不摆「读毕本段」（它是按钮收束，不是读原文归档）。
+  /* 离线视图：这一格没有原文可读，也不摆「前往下一幕」（它是按钮收束，不是读原文归档）。
      **得先真的按到「离线通读」那一枚** —— U6/U7 量的是离线正文块里的写法，而正文块
      只在下半个页签底下渲染。早先这段没切页签，跑到位时主通道早已配好、界面默认停在
      「在线推演」，于是 `note` 取不到、`arch` 顺带也是假 —— U7 一直是空过的绿灯。
@@ -3308,11 +3311,11 @@ try {
     return !!b&&b.getAttribute('aria-selected')==='true'})()`, 8000, 'U offline tab')
   const uOff = await ev(`(()=>{const t=document.body.innerText;
     return {note:t.includes('自由时间 · 没有原文可读'),
-      arch:t.includes('读毕本段'),
+      arch:t.includes('前往下一幕'),
       adv:[...document.querySelectorAll('button')].filter(x=>x.innerText.includes('进入下一卷')).length}})()`)
   ok('U6 离线视图照实说「没有原文可读」（它不是原作里的一段，去 offtext 找只会落成误报）',
     uOff.note === true, JSON.stringify(uOff))
-  ok('U7 自由段不摆「读毕本段 · 写入记录并推进」（那一格没有记录可写）',
+  ok('U7 自由段不摆「前往下一幕」（那一格没有记录可写）',
     uOff.arch === false && uOff.adv >= 1, JSON.stringify(uOff))
   // 切回在线：U8~U10 量的是段外那一套，别让离线页签渗过去
   await ev(`(()=>{const b=document.querySelector('[data-plot-mode="online"]');if(b)b.click();return !!b})()`)
