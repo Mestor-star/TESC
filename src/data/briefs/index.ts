@@ -11,7 +11,7 @@
      关键那句台词长什么样、什么算把这一节走完」全得靠模型自己编 ——
      编出来的当然不是原文里那个人。
 
-   通道与 `eventnotes.ts` 一致：由 `buildDirectorSystem` 直接读 `briefOf(evId)`，
+   通道：由 `buildDirectorSystem` 直接读 `briefOf(evId)`，
    不经世界书关键词扫描，因此**每回合必达**（表还没拉进来那一下除外 ——
    调用方拼提示词前会 `await ensureBriefs()`，见下面那一段）。
 

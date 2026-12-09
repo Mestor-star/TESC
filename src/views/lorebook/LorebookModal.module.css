@@ -107,6 +107,66 @@
 }
 .empty b { font-size: 14px; color: var(--ink); }
 
+
+/* 列表视图 · 跨书全局搜索：一行输入 + 右侧命中计数 */
+.globalSearch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.globalSearch .field { flex: 1; min-width: 0; }
+.globalCount { flex: 0 0 auto; white-space: nowrap; }
+
+/* 命中行：左边书名、右边条目名与摘要；手机上书名独占一行 */
+.hits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hitRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-areas:
+    'book name'
+    'book snippet';
+  gap: 2px 10px;
+  text-align: left;
+  font-family: var(--font-sans);
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  cursor: var(--cursor-point);
+}
+.hitRow:hover { border-color: var(--line-3); background: var(--bg-1); }
+.hitBook {
+  grid-area: book;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--amber-deep);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hitRow b {
+  grid-area: name;
+  font-size: 13px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hitSnippet {
+  grid-area: snippet;
+  font-size: 12px;
+  color: var(--ink-mute);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .list {
   display: flex;
   flex-direction: column;
@@ -328,6 +388,10 @@
   .rowMain { flex: 1 1 calc(100% - 74px); }
   .count { order: 4; margin-left: auto; }
   .rowActs { order: 5; width: 100%; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 6px; }
+  .globalSearch { flex-wrap: wrap; }
+  .globalCount { width: 100%; text-align: right; }
+  .hitRow { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'book' 'name' 'snippet'; }
+  .hitBook { white-space: normal; }
 }
 
 /* 手机档 · 粗指针：词条那一行（桌面 28px）抬到 44 —— 整行可点，别只点得中字。

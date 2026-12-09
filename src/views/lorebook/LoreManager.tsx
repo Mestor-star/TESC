@@ -9,7 +9,7 @@
    中性词表、无 emoji、行内二次确认。
    ============================================================ */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { ArrowLeft, Check, Download, Eye, EyeSlash, Plus, Trash, X } from '@phosphor-icons/react'
 
@@ -36,6 +36,16 @@ function splitKeys(s: string): string[] {
     .map((k) => k.trim())
     .filter(Boolean)
 }
+/** 词条检索用的那一行：注记 / 关键词 / 内容，任一命中即算 */
+function entryHaystack(e: LorebookEntry): string {
+  return [e.comment, ...e.keys, e.content].filter(Boolean).join('\n').toLowerCase()
+}
+
+/** 命中行的一行摘要：先给关键词，再给正文开头 */
+function hitSnippet(e: LorebookEntry, max = 88): string {
+  const t = [e.keys.join(' / '), e.content].filter(Boolean).join(' · ').replace(/\s+/g, ' ').trim()
+  return t.length > max ? t.slice(0, max) + '…' : t
+}
 
 export function LoreManager({ embedded = false, open = true, onClose }: LoreManagerProps) {
   const { push } = useTerminal()
@@ -51,6 +61,15 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
   /** 编辑视图的条目搜索：注记 / 关键词 / 内容任一命中 */
   const [entryQuery, setEntryQuery] = useState('')
+  /** 列表视图的全局搜索：跨全部世界书找条目 */
+  const [globalQuery, setGlobalQuery] = useState('')
+  const gq = globalQuery.trim().toLowerCase()
+  const globalHits = useMemo(() => {
+    if (!gq) return []
+    return books.flatMap((b) => (b.entries ?? [])
+      .filter((e) => entryHaystack(e).includes(gq))
+      .map((entry) => ({ book: b, entry })))
+  }, [books, gq])
 
   const refresh = useCallback(async () => {
     try {
@@ -73,6 +92,7 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
     setEditSel(null)
     setCreating(false)
     setConfirmDel(null)
+    setGlobalQuery('')
   }, [embedded, open, refresh])
 
   if (!embedded && !open) return null
@@ -134,11 +154,12 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
   }
 
   /* —— 进入 / 退出编辑 —— */
-  const openEditor = (b: Lorebook) => {
+  const openEditor = (b: Lorebook, entryId?: string) => {
     setEditBook(b)
     setEntryQuery('')
-    /* 先把第一条摊开：点「浏览」就是来看内容的，空着右栏等于还要再点一次 */
-    setEditSel(b.entries[0]?.id ?? null)
+    /* 先把第一条摊开：点「浏览」就是来看内容的，空着右栏等于还要再点一次；
+       从全局搜索点进来时，直接把命中的那一条摊开。 */
+    setEditSel(entryId ?? b.entries[0]?.id ?? null)
   }
   const exitEditor = () => {
     setEditBook(null)
@@ -244,13 +265,46 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
           <div className={css.listHint}>
             <span className="muted tiny">当前共 {books.length} 本 · {totalEntries} 条。命中规则：某条词条的关键词出现在操作员/剧情叙述或短信里即注入。内置 8 本世界书由本作设定逐条编译；可逐条开关、改写或停用，不再接收外部导入。</span>
           </div>
+          <div className={css.globalSearch}>
+            <input
+              className="field"
+              value={globalQuery}
+              placeholder="搜索全部世界书：注记 / 关键词 / 内容…"
+              aria-label="搜索全部词条"
+              onChange={(e) => setGlobalQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') setGlobalQuery('') }}
+            />
+            <span className={css.globalCount + ' muted tiny'}>{gq ? '命中 ' + globalHits.length + ' 条' : '跨 ' + books.length + ' 本查找'}</span>
+          </div>
+          {gq ? (
+            <div className={css.hits}>
+              {globalHits.length === 0 ? (
+                <div className={css.empty}>
+                  <b>没有匹配的词条</b>
+                  <span>换个关键词，或清空搜索回到八本世界书。</span>
+                </div>
+              ) : globalHits.map((h) => (
+                <button
+                  type="button"
+                  key={h.book.id + ':' + h.entry.id}
+                  className={css.hitRow}
+                  data-lore-hit="1"
+                  onClick={() => openEditor(h.book, h.entry.id)}
+                >
+                  <span className={css.hitBook}>{h.book.name || '未命名世界书'}</span>
+                  <b>{h.entry.comment || h.entry.keys[0] || '未命名词条'}</b>
+                  <span className={css.hitSnippet}>{hitSnippet(h.entry)}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
           {books.length === 0 ? (
             <div className={css.empty}>
               <b>还没有世界书</b>
               <span>点「新建」从零建一本；外部世界书不再读入本终端。</span>
             </div>
           ) : (
-            <div className={css.list}>
+            <div className={css.list} style={gq ? { display: 'none' } : undefined}>
               {books.map((b) => {
                 const isOn = activeSet.has(b.id)
                 return (

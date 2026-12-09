@@ -1011,6 +1011,14 @@ try {
   const opened = await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent&&x.textContent.includes('世界书'));if(!b)return false;b.click();return true})()`)
   await poll(`!!document.querySelector('[data-loremanager]') && document.body.innerText.includes('命中规则') && document.body.innerText.includes('世界书管理器') && document.body.innerText.includes('220 条')`, 15000, 'E lore manager embedded')
   ok('E7 世界书按钮 → 智库页 · 管理器整页内嵌', opened === true, '')
+  // 跨八本全局搜索：输入关键词，命中行应立刻出现；清空后回到书目列表
+  const globalInput = await ev('!!document.querySelector(\'input[aria-label="搜索全部词条"]\')')
+  await ev(`(()=>{const i=document.querySelector('input[aria-label="搜索全部词条"]');if(!i)return false;const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;s.call(i,'LUMI');i.dispatchEvent(new Event('input',{bubbles:true}));return true})()`)
+  await poll(`document.querySelectorAll('[data-lore-hit]').length > 0`, 8000, 'E global lore hits')
+  const hitN = await ev(`document.querySelectorAll('[data-lore-hit]').length`)
+  ok('E7e 世界书管理器 · 跨八本搜索条目（命中行可点）', globalInput === true && hitN > 0, 'input=' + globalInput + ' hits=' + hitN)
+  await ev(`(()=>{const i=document.querySelector('input[aria-label="搜索全部词条"]');if(!i)return false;const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;s.call(i,'');i.dispatchEvent(new Event('input',{bubbles:true}));return true})()`)
+  await poll(`document.querySelectorAll('[data-lore-hit]').length === 0`, 8000, 'E global lore cleared')
   // 智库里的文本教程（操作手册）：整页陈列、节数与条目都不为空
   const manual = await ev(`(()=>{const s=[...document.querySelectorAll('[data-manual-section]')];return {n:s.length,items:s.reduce((a,x)=>a+x.querySelectorAll('li').length,0)}})()`)
   ok('E7b 智库 · 观测终端操作手册陈列（章节齐 · 条目非空）', manual.n >= 8 && manual.items >= 30, `sections=${manual.n} items=${manual.items}`)
