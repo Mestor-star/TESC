@@ -49,6 +49,8 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
   const [newName, setNewName] = useState('')
   /** 删除二次确认的库 id */
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
+  /** 编辑视图的条目搜索：注记 / 关键词 / 内容任一命中 */
+  const [entryQuery, setEntryQuery] = useState('')
 
   const refresh = useCallback(async () => {
     try {
@@ -134,12 +136,14 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
   /* —— 进入 / 退出编辑 —— */
   const openEditor = (b: Lorebook) => {
     setEditBook(b)
+    setEntryQuery('')
     /* 先把第一条摊开：点「浏览」就是来看内容的，空着右栏等于还要再点一次 */
     setEditSel(b.entries[0]?.id ?? null)
   }
   const exitEditor = () => {
     setEditBook(null)
     setEditSel(null)
+    setEntryQuery('')
   }
 
   const saveEdit = async () => {
@@ -203,6 +207,7 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
 
   /* ================= 列表视图 ================= */
   if (!editBook) {
+    const totalEntries = books.reduce((n, b) => n + (b.entries?.length ?? 0), 0)
     const list = (
       <div className={`${css.panel} ${embedded ? '' : ''}`} style={panelStyle} role={embedded ? undefined : 'dialog'} aria-modal={embedded ? undefined : 'true'} aria-label="世界书管理">
         <div className={css.head}>
@@ -237,7 +242,7 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
 
         <div className={css.body}>
           <div className={css.listHint}>
-            <span className="muted tiny">命中规则：某条词条的关键词出现在操作员/剧情叙述或短信里即注入。内置 8 本世界书由本作设定逐条编译；可逐条开关、改写或停用，不再接收外部导入。</span>
+            <span className="muted tiny">当前共 {books.length} 本 · {totalEntries} 条。命中规则：某条词条的关键词出现在操作员/剧情叙述或短信里即注入。内置 8 本世界书由本作设定逐条编译；可逐条开关、改写或停用，不再接收外部导入。</span>
           </div>
           {books.length === 0 ? (
             <div className={css.empty}>
@@ -306,6 +311,10 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
   const selected = editSel ? editBook.entries.find((e) => e.id === editSel) : null
   /** 已启用词条数（预设调配计数，关闭者不计） */
   const onCount = editBook.entries.filter((e) => e.enabled !== false).length
+  const q = entryQuery.trim().toLowerCase()
+  const shownEntries = q
+    ? editBook.entries.filter((e) => [e.comment, ...e.keys, e.content].filter(Boolean).join('\n').toLowerCase().includes(q))
+    : editBook.entries
 
   const edit = (
     <div className={`${css.panel} ${css.wide}`} style={panelStyle} role={embedded ? undefined : 'dialog'} aria-modal={embedded ? undefined : 'true'} aria-label="世界书编辑">
@@ -337,7 +346,7 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
         <aside className={css.entryList}>
           <div className={css.entryListHead}>
             <span className="muted tiny">
-              词条（{editBook.entries.length}）
+              词条（{shownEntries.length}/{editBook.entries.length}）
               {onCount < editBook.entries.length ? (
                 <b className={css.offCount}> · 已关 {editBook.entries.length - onCount}</b>
               ) : null}
@@ -354,11 +363,23 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
               <Plus size={12} weight="bold" /> 新增词条
             </button>
           </div>
+          <div className={css.entrySearch}>
+            <input
+              className="field"
+              value={entryQuery}
+              placeholder="搜索注记 / 关键词 / 内容…"
+              aria-label="搜索词条"
+              onChange={(e) => setEntryQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') setEntryQuery('') }}
+            />
+          </div>
           <div className={css.entryRows}>
             {editBook.entries.length === 0 ? (
               <div className="muted tiny" style={{ padding: 10 }}>尚无词条。</div>
+            ) : shownEntries.length === 0 ? (
+              <div className="muted tiny" style={{ padding: 10 }}>没有匹配的词条。</div>
             ) : (
-              editBook.entries.map((e) => (
+              shownEntries.map((e) => (
                 <div key={e.id} className={css.entryWrap}>
                   <button
                     type="button"

@@ -198,6 +198,14 @@
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
 }
+.entrySearch {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.entrySearch input {
+  width: 100%;
+  font-size: 12px;
+}
 .entryRows {
   flex: 1;
   overflow: auto;

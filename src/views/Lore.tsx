@@ -171,7 +171,7 @@ export function Lore() {
           </div>
         </div>
         <div className="vhead__right">
-          <span className="chip">canon 词条 {LORE.length}</span>
+          <span className="chip">分类 · {CATS.length} 类</span>
           <span className="chip">总览 · {TOTAL} 条</span>
         </div>
       </div>

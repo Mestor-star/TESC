@@ -1009,7 +1009,7 @@ try {
   // P3：世界书按钮 → 智库页（管理器整页内嵌），验证编辑层可开合（不保存）
   await poll(`!!document.querySelector('button') && [...document.querySelectorAll('button')].some(b=>b.textContent.includes('世界书'))`, 15000, 'E lb btn')
   const opened = await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent&&x.textContent.includes('世界书'));if(!b)return false;b.click();return true})()`)
-  await poll(`!!document.querySelector('[data-loremanager]') && document.body.innerText.includes('命中规则') && document.body.innerText.includes('世界书管理器')`, 15000, 'E lore manager embedded')
+  await poll(`!!document.querySelector('[data-loremanager]') && document.body.innerText.includes('命中规则') && document.body.innerText.includes('世界书管理器') && document.body.innerText.includes('220 条')`, 15000, 'E lore manager embedded')
   ok('E7 世界书按钮 → 智库页 · 管理器整页内嵌', opened === true, '')
   // 智库里的文本教程（操作手册）：整页陈列、节数与条目都不为空
   const manual = await ev(`(()=>{const s=[...document.querySelectorAll('[data-manual-section]')];return {n:s.length,items:s.reduce((a,x)=>a+x.querySelectorAll('li').length,0)}})()`)
@@ -1042,7 +1042,8 @@ try {
   await poll(`document.body.innerText.includes('关键词（每行一个') && !document.body.innerText.includes('选择或新增一个词条')`, 10000, 'E lore editor open with first entry')
   await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent&&x.textContent.includes('新增词条'));if(!b)return false;b.click();return true})()`)
   await poll(`document.body.innerText.includes('关键词（每行一个') && document.body.innerText.includes('内容')`, 8000, 'E lore entry form')
-  ok('E8 内嵌编辑器可用（新增词条表单字段齐备）', true)
+  const searchOk = await ev('!!document.querySelector(\'input[aria-label="搜索词条"]\')')
+  ok('E8 内嵌编辑器可用（新增词条表单字段齐备 · 条目搜索在位）', searchOk === true, 'search=' + searchOk)
   await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.getAttribute('aria-label')==='返回列表');if(!b)return false;b.click();return true})()`)
   await poll(`!!document.querySelector('[data-loremanager]') && document.body.innerText.includes('命中规则') && !document.body.innerText.includes('选择或新增一个词条')`, 10000, 'E lore back list')
   ok('E8b 编辑器可返回列表（未保存，DB 不变）', true)
