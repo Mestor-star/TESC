@@ -21,6 +21,7 @@ import { COMMITTEE_RANK, SIDE_POTENTIAL, SIDE_TRAIT } from '../data/roster'
 import { ROSTER } from './battle/roster'
 import { OP_PERIODS } from './operator-arc'
 import { TIMELINE } from '../data/timeline'
+import { MAP_KIND_LABEL, MAP_LAYER_LABEL, MAP_NODES, type MapNodeGeo } from '../data/map'
 import type { Character, EndEntry, LoreEntry, TimelineEvent } from '../data/types'
 
 /** 每人的称呼表（全名 + 别名/昵称），供世界书命中：正文里叫「梅芙」也要能注入。 */
@@ -350,8 +351,8 @@ function evEntry(e: TimelineEvent, reading: number): LorebookEntry {
     ...splitKeywords(e.place),
     ...e.entities.filter((x) => x !== '——'),
   ]
-  // 事件回顾 = 解读式摘要（大纲概述），不再往世界书里拼逐字【原文摘录】——
-  // 智库词条属「收束记录落解读口径」，原文细节走导演提示词的 EVENT_NOTES 通道，不进词条。
+  // 事件回顾 = 解读式摘要（大纲概述）：只记这一段怎么起、怎么收。
+  // 原文不进词条，也不进导演提示词；原作只校准语感、人物口径与事实关节。
   const content = [
     spec([
       ['事件', `${e.group} · ${e.title}`],
@@ -577,14 +578,69 @@ function buildStyleBook(): Lorebook {
   )
 }
 
+/** 一处地方该怎么落笔：只写空间与观看位置，不替这一场定剧情。 */
+function placeRule(n: MapNodeGeo): string {
+  const byKind: Record<string, string> = {
+    district: '先写这一区与别处的差别：路怎么走、人和车从哪儿来、抬头能看到什么；不要一上来就写剧情。',
+    site: '先写入口与光：从哪儿进、脚下是什么、说话的人站在哪一侧；让读者先站稳，再让人开口。',
+    room: '先写门与桌面：门开着还是带上、谁坐在哪、手边有什么；房间的秩序说明住在这里的人怎么过日子。',
+  }
+  const byLayer: Record<string, string> = {
+    surface: '这里仍是脚踩得到的地方，日常照常运转；异常要落在具体的物件与人的反应上。',
+    underground: '这里的压迫先来自声音、温度与出口的数量；不要用形容词宣布危险，写他们怎么省着力气说话。',
+    sky: '这里的风、栏杆与高度要一直在场；人站在边缘时先写脚下，再写他看向哪里。',
+    otherworld: '这里的规则与地表不同，但规则要能被人物用行动试出来；不解释原理，只写试错的代价。',
+  }
+  return [byKind[n.kind], byLayer[n.layer]].filter(Boolean).join(' ')
+}
+
+/** 地点档案 = 地图节点逐条编译成「这里是什么地方」的硬口径，不写这一场发生了什么。 */
+function buildPlaceBook(): Lorebook {
+  const nodeName = new Map(MAP_NODES.map((n) => [n.id, n.name]))
+  const eventTitle = new Map(TIMELINE.map((e) => [e.id, e.title]))
+  const codexName = new Map(CODEX.map((c) => [c.id, c.name]))
+  const places = MAP_NODES.filter((n) => !n.frame)
+  const entries = places.map((n, i) => {
+    const layer = MAP_LAYER_LABEL[n.layer] ?? n.layer
+    const kind = MAP_KIND_LABEL[n.kind] ?? n.kind
+    const parent = n.parent ? nodeName.get(n.parent) : ''
+    const evs = (n.refs?.events ?? []).map((id) => eventTitle.get(id) ?? id)
+    const cdx = (n.refs?.codex ?? []).map((id) => codexName.get(id) ?? id)
+    const links = (n.links ?? []).map((id) => nodeName.get(id)).filter((x): x is string => Boolean(x)).slice(0, 8)
+    const rows = [
+      `【层级】${layer} · ${kind}${parent ? `｜上级：${parent}` : ''}`,
+      `【所处】${n.note}`,
+      `【危险度】${typeof n.threat === 'number' ? `${n.threat} / 10` : '未标'}｜R 值 ${typeof n.r === 'number' ? n.r.toFixed(3) : '未标'}`,
+      `【关联事件】${evs.length ? evs.join('、') : '（无单独事件）'}`,
+      `【关联图鉴】${cdx.length ? cdx.join('、') : '（无单独词条）'}`,
+      `【相接】${links.length ? links.join('、') : '（无登记）'}`,
+      `【写法】${placeRule(n)}`,
+    ]
+    return entry(
+      `place-${n.id}`,
+      [n.name, ...n.name.split(/[·・]/).map((s) => s.trim()).filter((s) => s.length >= 2)],
+      rows.join('\n'),
+      200 + i,
+      n.name,
+      { placeId: n.id },
+    )
+  })
+  return book(
+    'book-canon-place',
+    '地点 · 终末停滞委员会',
+    `地点的硬口径：层级、上级、危险度与 R 值、关联事件与图鉴、相接去处，以及写这一处时的空间边界。共 ${entries.length} 条，照地图节点逐条编译；它只回答「这是什么地方」，不回答「这一场发生了什么」。`,
+    entries,
+  )
+}
+
 export function buildCanonLorebooks(): Lorebook[] {
   return [
     buildCharBook(), buildCodexBook(), buildLoreBook(), buildEventBook(),
-    buildOpsBook(), buildOperatorBook(), buildStyleBook(),
+    buildOpsBook(), buildOperatorBook(), buildStyleBook(), buildPlaceBook(),
   ]
 }
 
-/** 默认激活的 canon 库 id（全 7 本默认激活） */
+/** 默认激活的 canon 库 id（全 8 本默认激活） */
 export const CANON_BOOK_ACTIVE_IDS = [
   'book-canon-char',
   'book-canon-codex',
@@ -593,6 +649,7 @@ export const CANON_BOOK_ACTIVE_IDS = [
   'book-canon-ops',
   'book-canon-operator',
   'book-canon-style',
+  'book-canon-place',
 ]
 
 /** 旧版种子里的废弃库 id（迁移时删除：v1 的独立「登场者登记」） */
@@ -634,8 +691,10 @@ export const OBSOLETE_CANON_IDS = ['book-canon-sidecast']
  *   v18 → v19 = 角色条目改成分层人物卡（基础／调色盘／语料／关系与战斗）：
  *              性格、说话、日常、外貌、雷区各取一句，代表台词与称呼单列，
  *              关系与战斗另起一层；每层都有字数上限，短条目也能完整带着。
+ *   v19 → v20 = 新增「地点」canon 库：地图节点逐条编译成层级／危险度／关联事件与图鉴／
+ *              相接去处／空间写法的硬口径。它只回答「这是什么地方」，不替这一场写剧情。
  */
-export const CANON_SEED_VERSION = 19
+export const CANON_SEED_VERSION = 20
 
 /** 种子内容签名：库 id + 词条数（用于决定是否重播） */
 export const CANON_SEED_KEY = 'zts-lore-seed-v1'

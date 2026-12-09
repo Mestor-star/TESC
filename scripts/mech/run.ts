@@ -5218,10 +5218,10 @@ export function run(): MechReport {
     const bare = buildDirectorSystem(bareEv, ctx)
     const lit = buildDirectorSystem(ev0, ctx)
     ok('详纲（对照）：没详纲的那一段退回概述、不摆细则，有详纲的同一段摆得出来',
-      bare.includes(bareEv.summary) && !bare.includes('【本事件实施细则】')
-      && lit.includes('【本事件实施细则】'),
-      `现造段 ${bareEv.id}：概述在=${bare.includes(bareEv.summary)}　细则节=${bare.includes('【本事件实施细则】')}`
-      + `　｜${ev0.id}（有详纲）：细则节=${lit.includes('【本事件实施细则】')}`)
+      bare.includes(bareEv.summary) && !bare.includes('【本事件实施细则 · 蒸馏】')
+      && lit.includes('【本事件实施细则 · 蒸馏】'),
+      `现造段 ${bareEv.id}：概述在=${bare.includes(bareEv.summary)}　细则节=${bare.includes('【本事件实施细则 · 蒸馏】')}`
+      + `　｜${ev0.id}（有详纲）：细则节=${lit.includes('【本事件实施细则 · 蒸馏】')}`)
 
     /* ② 摘到了：五节按序齐全，且台词、知道/不知道两栏都逐字落地。
        探针里故意放**两句**：一句标了 key、一句没标 —— 只标了的那句该进提示词，
@@ -5242,20 +5242,19 @@ export function run(): MechReport {
     }
     const full = buildDirectorSystem({ ...ev0, id: '__probe__' }, ctx)
     const at = (s: string) => full.indexOf(s)
-    const order = ['一、原文情节线', '二、绕不开的几句原文', '三、在场的谁知道什么', '四、原文里这一段的落点', '五、禁忌']
+    const order = ['一、情节骨架', '二、在场的谁知道什么', '三、这一段的落点', '四、禁忌']
       .map((h) => at(h))
     const ascending = order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1]))
-    ok('详纲：摘到了就把五节按序摆出来（情节线 / 绕不开的几句 / 谁知道什么 / 落点 / 禁忌）',
-      full.includes('【本事件实施细则】') && ascending,
+    ok('详纲：摘到了就把四节按序摆出来（情节骨架 / 谁知道什么 / 落点 / 禁忌）',
+      full.includes('【本事件实施细则 · 蒸馏】') && ascending,
       `各节位置 ${order.join(' → ')}`)
 
-    /* ③ 只有标了 key 的台词进大纲 —— 这是「大纲不是剧本」那一条的**执行**面：
-       逐拍情节线已经够细了，若再把整节对话照搬进来，导演照着复述，人就不是那个人了。
-       两条一起钉：标了的必须在场，没标的一个字都不得露。 */
-    ok('详纲：只有标了 key 的台词进提示词（没标的留在数据里当证据，但不写进大纲）',
-      full.includes(KEYED) && !full.includes(PLAIN),
-      `标了的${full.includes(KEYED) ? '在场' : '**丢了**'}　`
-      + `没标的${full.includes(PLAIN) ? '**漏进来了**' : '没露'}`)
+    /* ③ 原句一律不进提示词 —— 这条是「只蒸馏、不照搬」的执行面：
+       brief 里即使摘了 key 台词，导演读到的也只能是骨架，不能是原句；
+       否则正文会退化成复述，人物也只剩一套腔调。 */
+    ok('详纲：key 台词与普通台词都不进提示词（只给骨架与信息差）',
+      !full.includes(KEYED) && !full.includes(PLAIN),
+      `key 台词${full.includes(KEYED) ? '**漏进来了**' : '没进'}　普通台词${full.includes(PLAIN) ? '**漏进来了**' : '没进'}`)
 
     /* ③b 大纲是**参照系、不是剧本** —— 这是全系统最容易被当成「越严越好」而写反的一处：
        把大纲说成「唯一事实来源」「定论」「这几件事必须发生」，模型就会不管言万心叶做了什么，
@@ -5302,7 +5301,7 @@ export function run(): MechReport {
        拿短标题 indexOf，量到的是那句指路，不是那一节本身。 */
     const WILL_HEAD = '【本回合 · 言万心叶的意志 ——'
     const iWill = withWill.indexOf(WILL_HEAD)
-    const before = ['【事件大纲 · 原文走向', '【本事件实施细则】', '四、原文里这一段的落点',
+    const before = ['【事件大纲 · 原文走向', '【本事件实施细则 · 蒸馏】', '三、这一段的落点',
       '【收束衔接 · 后接事件'].map((h) => withWill.indexOf(h))
     ok('详纲：操作员的原话逐字摆在提示词最末一节（大纲/情节线/落点/后接事件全都之后）',
       iWill > 0 && withWill.includes(`「${ACT}」`) && before.every((i) => i > 0 && iWill > i),
@@ -5338,8 +5337,8 @@ export function run(): MechReport {
       withWill.includes('七比三分') && withWill.includes('七分给')
       && withWill.includes('三分留给') && withWill.includes('情节顺序'),
       `「七比三」在大纲/细则/走向/落点与最末一节共出现 ${n733} 次`)
-    ok('详纲：相合时照原著走向与人物口径写（不逐字照搬）',
-      withWill.includes('· 相合 —— 照**原著走向与人物口径**写') && withWill.includes('不照抄原文')
+    ok('详纲：相合时照骨架走向与人物口径写（不逐字照搬）',
+      withWill.includes('· 相合 —— 照**骨架走向与人物口径**写') && withWill.includes('不照抄原文')
       && withWill.includes('连续七个字以上与原文相同就重写'),
       '')
     ok('详纲：这条规矩在读到大纲之前就已写明（不能只在最末一节才冒出来）',
@@ -5352,7 +5351,7 @@ export function run(): MechReport {
     ok('详纲：空操作栏那一趟摆「本回合 · 他没有指示」，仍在最末一节（与有输入时同一位置）',
       iIdle > 0 && !idleSys.includes(WILL_HEAD)
       && before.every((i) => i > 0 && iIdle > i),
-      `指示节 ${iIdle}｜大纲 ${idleSys.indexOf('【事件大纲 · 原文走向')}｜落点 ${idleSys.indexOf('四、原文里这一段的落点')}｜全文 ${idleSys.length}`)
+      `指示节 ${iIdle}｜大纲 ${idleSys.indexOf('【事件大纲 · 原文走向')}｜落点 ${idleSys.indexOf('三、这一段的落点')}｜全文 ${idleSys.length}`)
     ok('详纲：那一节挡住的是「反客为主」—— 不许把话头递回去、不许重演上一回合、照大纲推一步',
       idleSys.includes('不要停下来问他') && idleSys.includes('不要重演上一回合')
       && idleSys.includes('往下推一步') && idleSys.includes('照【事件大纲 · 原文走向】'),
@@ -5370,31 +5369,27 @@ export function run(): MechReport {
       doneLine.includes('以**此刻实际发生的**为准') && !doneLine.includes('大纲关键收束达成'),
       doneLine.trim().slice(0, 40) + '…')
 
-    /* ③ 台词与「还不知道」必须原样进提示词 —— 这两样一旦被改写，写出来的人就不是原文那个。
-       取的是**标了 key 的那一条**（没标的那条按规矩根本不进大纲，见上面那条检查）。 */
-    const probe = EVENT_BRIEFS.__probe__
-    const keyed = probe.lines!.find((l) => l.key === true)!
-    ok('详纲：绕不开的那几句与「还不知道」逐字进提示词（改写一句就等于换了个人）',
-      strip(full).includes(strip(keyed.text))
-      && full.includes('还不知道：露娜的存在')
-      && full.includes(`${keyed.who}：${keyed.text}`),
-      `台词行 ${full.includes(`${keyed.who}：${keyed.text}`)}`)
+    /* ③ 信息差可以逐条进提示词（那是事实，不是文句），原句则一句都不许进。 */
+    ok('详纲：信息差逐条进提示词，原句一句不进（只给事实与口径）',
+      full.includes('还不知道：露娜的存在')
+      && !full.includes(KEYED)
+      && !full.includes(PLAIN),
+      `信息差 ${full.includes('还不知道：露娜的存在') ? '在' : '**丢了**'}　key 台词 ${full.includes(KEYED) ? '**漏了**' : '没进'}`)
 
     /* 对照：只有 beats 的事件，后面四节一律不冒出空壳标题（半截标题会读成「这一节没有内容」） */
     EVENT_BRIEFS.__probe2__ = { beats: ['只有一拍'] }
     const lean = buildDirectorSystem({ ...ev0, id: '__probe2__' }, ctx)
-    ok('详纲（对照）：只给了情节线时，其余四节的标题一个都不出现（不摆空壳）',
-      lean.includes('一、原文情节线') && !['二、绕不开的几句原文', '三、在场的谁知道什么', '四、原文里这一段的落点', '五、禁忌']
+    ok('详纲（对照）：只给了情节骨架时，其余三节的标题一个都不出现（不摆空壳）',
+      lean.includes('一、情节骨架') && !['二、在场的谁知道什么', '三、这一段的落点', '四、禁忌']
         .some((h) => lean.includes(h)),
-      ['二、三、四、五 节的标题'].map((h) => `${h}${lean.includes(h) ? '有' : '无'}`).join('　'))
+      ['二、三、四 节的标题'].map((h) => `${h}${lean.includes(h) ? '有' : '无'}`).join('　'))
 
-    /* 对照：摘了台词但一条都没标 key —— 第二节整节不出现，
-       而不是摆一个空标题（那会读成「这一节没有内容可用」）。 */
+    /* 对照：摘了台词（无论标不标 key）都不该出现「原句」节 —— 那一节已经从提示词里删掉。 */
     EVENT_BRIEFS.__probe3__ = { beats: ['只有一拍'], lines: [{ who: '言万心叶', text: PLAIN }] }
     const unkeyed = buildDirectorSystem({ ...ev0, id: '__probe3__' }, ctx)
-    ok('详纲（对照）：摘了台词却一条没标 key 时，那一节整节不出现（不摆空标题）',
-      !unkeyed.includes('二、绕不开的几句原文') && !unkeyed.includes(PLAIN),
-      `第二节=${unkeyed.includes('二、绕不开的几句原文') ? '有' : '无'}　未标台词=${unkeyed.includes(PLAIN) ? '漏了' : '没露'}`)
+    ok('详纲（对照）：brief 里摘了台词也不再摆「原句」节',
+      !unkeyed.includes('绕不开的几句原文') && !unkeyed.includes(PLAIN),
+      `原句节=${unkeyed.includes('绕不开的几句原文') ? '有' : '无'}　台词=${unkeyed.includes(PLAIN) ? '漏了' : '没露'}`)
     delete EVENT_BRIEFS.__probe3__
     delete EVENT_BRIEFS.__probe__
     delete EVENT_BRIEFS.__probe2__

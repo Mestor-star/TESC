@@ -3,6 +3,7 @@ import { ArrowClockwise, CaretDown, CaretRight, ChatsCircle, ClockCounterClockwi
 import { aiLogVersion, clearAiLogs, listAiLogs, logLine, subscribeAiLog } from '../lib/ailog'
 import type { AiLogRecord } from '../lib/ailog'
 import PresetManager from './PresetManager'
+import { LoreManager } from './lorebook/LoreManager'
 import type { PresetEntry } from '../lib/preset'
 
 import { useTerminal } from '../terminal/Terminal'
@@ -10,13 +11,11 @@ import { clampBudget, DEFAULT_BUDGET, MAX_BUDGET, MIN_BUDGET } from '../lib/budg
 import type { AiChannel, ApiSettings } from '../lib/api'
 import { API_DEFAULTS, chatCompletion, isReady, listModels, readProfiles, saveProfile } from '../lib/api'
 import * as lore from '../lib/lorestore'
-import { applySchemeTo, captureFrom, listSchemes, parseChatPreset, parseSchemeFile, patchScheme, readJsonFile, storeSchemes } from '../lib/schemes'
+import { applySchemeTo, captureFrom, listSchemes, patchScheme, storeSchemes } from '../lib/schemes'
 import { ensureBudgetFloor, ensureBuiltinPresets } from '../lib/builtin-presets'
 import { activePresetId } from '../lib/preset'
 import type { Scheme, SchemePart } from '../lib/schemes'
 import { exportToJson } from '../lib/tavernlike/importer'
-import type { MultiImportInput } from '../lib/tavernlike/importer'
-import type { SillyTavernLorebookExport } from '../lib/tavernlike/types'
 import { AUDIO_DEFAULTS, setAudio, setBeds, sfx, useAudioSettings } from '../lib/audio'
 import { PanelHead, useFolds } from '../components/Fold'
 import { auditBackupText, buildBackup, downloadBackup, fmtBytes, pickBackupFile, restoreBackup } from '../lib/backup'
@@ -107,29 +106,6 @@ function AudioPanel() {
       </div>
     </section>
   )
-}
-
-/** 读取本地 .json 文件（可多选）为待导入对象；JSON 解析失败标 null */
-function pickJsons(multiple: boolean): Promise<Array<{ fileName: string; json: unknown }>> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = '.json,application/json'
-    input.multiple = multiple
-    input.onchange = async () => {
-      const files = Array.from(input.files ?? [])
-      const out: Array<{ fileName: string; json: unknown }> = []
-      for (const f of files) {
-        try {
-          out.push({ fileName: f.name, json: JSON.parse(await f.text()) as unknown })
-        } catch {
-          out.push({ fileName: f.name, json: null })
-        }
-      }
-      resolve(out)
-    }
-    input.click()
-  })
 }
 
 type Channel = AiChannel
@@ -636,8 +612,9 @@ export function Settings() {
   const [busy, setBusy] = useState<Channel | null>(null)
   const [results, setResults] = useState<Record<Channel, { ok: boolean; text: string } | null>>({ main: null, sms: null })
   const abortRef = useRef<AbortController | null>(null)
-  const [confirmAct, setConfirmAct] = useState<'clear' | 'restore' | null>(null)
-  const [loreInfo, setLoreInfo] = useState<{ books: number; active: number }>({ books: -1, active: -1 })
+  const [confirmAct, setConfirmAct] = useState<'clear' | null>(null)
+  const [loreInfo, setLoreInfo] = useState<{ books: number; active: number; entries: number; activeEntries: number }>({ books: -1, active: -1, entries: -1, activeEntries: -1 })
+  const [loreOpen, setLoreOpen] = useState(false)
   const [schemes, setSchemes] = useState<Scheme[]>(listSchemes)
   /* 金边画在**正在生效**的那一行上，而不是点过的那一行。
      这两件事以前是同一件（点一下 = 选中 + 加金边），于是「生效中的是哪一份」
@@ -649,7 +626,6 @@ export function Settings() {
   const [newSchemeName, setNewSchemeName] = useState('')
   const [modelList, setModelList] = useState<Record<Channel, string[] | null>>({ main: null, sms: null })
   const [fetchingModels, setFetchingModels] = useState<Channel | null>(null)
-  const [importBusy, setImportBusy] = useState(false)
   /** 当前挂在台面上的那一组设置（按钮切换，不再是一条长页面往下滚） */
   const [sec, setSec] = useState<string>('set-channel')
 
@@ -658,9 +634,15 @@ export function Settings() {
   const refreshLoreInfo = useCallback(async () => {
     try {
       const [bs, ids] = await Promise.all([lore.listAllBooks(), lore.getActiveLorebookIds()])
-      setLoreInfo({ books: bs.length, active: ids.filter((id) => bs.some((b) => b.id === id)).length })
+      const activeBooks = bs.filter((b) => ids.includes(b.id))
+      setLoreInfo({
+        books: bs.length,
+        active: activeBooks.length,
+        entries: bs.reduce((n, b) => n + b.entries.length, 0),
+        activeEntries: activeBooks.reduce((n, b) => n + b.entries.filter((e) => e.enabled !== false).length, 0),
+      })
     } catch {
-      setLoreInfo({ books: 0, active: 0 })
+      setLoreInfo({ books: 0, active: 0, entries: 0, activeEntries: 0 })
     }
   }, [])
 
@@ -799,73 +781,6 @@ export function Settings() {
     }
   }
 
-  /* —— 导入 ST 世界书 JSON（多选，追加式） —— */
-  const doImportStLore = async () => {
-    if (importBusy) return
-    const picked = await pickJsons(true)
-    if (!picked.length) return
-    setImportBusy(true)
-    try {
-      const inputs: MultiImportInput[] = picked.map((p) => ({ fileName: p.fileName, json: p.json as SillyTavernLorebookExport }))
-      const results = await lore.importStLorebookMulti(inputs)
-      const ok = results.filter((r) => r.book)
-      const bad = results.filter((r) => r.error)
-      /* 名字后面带上词条数：一份「只有 {}」或词条形状全认不出的文件以前也报「已导入」，
-         看着成了，其实一本空册子（0 条）—— 数出来就不算静默（本机 fuzz：{} / entries:"abc"） */
-      if (ok.length) {
-        push(
-          'success',
-          '已导入世界书',
-          ok.map((r) => `${r.book?.name ?? ''}（${r.book?.entries.length ?? 0} 条词条）`).filter(Boolean).join(' · '),
-          false,
-        )
-      }
-      if (bad.length) push('warn', '部分文件未识别', bad.map((r) => r.fileName).join('、'), false)
-      if (!ok.length && !bad.length) push('info', '未导入任何文件', '所选 JSON 均未被识别为世界书。', false)
-    } catch {
-      push('danger', '导入失败', '读取世界书文件时出错。', false)
-    } finally {
-      setImportBusy(false)
-      void refreshLoreInfo()
-    }
-  }
-
-  /* —— 导入 ChatPreset：映射为方案并套用两通道（baseUrl/密钥沿用现值） —— */
-  const importChatPreset = async () => {
-    if (!cfgs) return
-    try {
-      const picked = await readJsonFile()
-      if (picked === null) {
-        push('warn', '未能读取文件', '所选文件不是可解析的 JSON。', false)
-        return
-      }
-      const r = parseChatPreset(picked.json, cfgs, picked.name)
-      if (!r.ok) {
-        push('warn', '无法识别为 ChatPreset', r.warn, false)
-        return
-      }
-      const { scheme, model, note } = r
-      scheme.activeLoreIds = await lore.getActiveLorebookIds()
-      scheme.loreEntryOff = await lore.snapshotEntryOff(scheme.activeLoreIds)
-      const next = [...schemes, scheme]
-      setSchemes(next)
-      storeSchemes(next)
-      let cfg = await applySchemeTo(cfgs, scheme)
-      // 预设里的流式开关（酒馆 stream_openai）一并落到两通道
-      if (typeof r.stream === 'boolean') {
-        cfg = { main: { ...cfg.main, stream: r.stream }, sms: { ...cfg.sms, stream: r.stream } }
-        await Promise.all([saveProfile('main', cfg.main), saveProfile('sms', cfg.sms)])
-      }
-      setCfgs(cfg)
-      setActiveId(activePresetId())
-      const streamNote = typeof r.stream === 'boolean' ? ` · 流式${r.stream ? '开' : '关'}` : ''
-      push('success', '已导入并应用 ChatPreset', `${scheme.name}${model ? ` · ${model}` : ''}${note ? `（${note}）` : ''}${streamNote}`, false)
-    } catch (e) {
-      // 兜底：任何一步抛错都要有回执 —— 静默失败在这里等于「点了没反应」
-      push('danger', '导入失败', e instanceof Error ? e.message : String(e), false)
-    }
-  }
-
   /* ============ 世界书数据管理 + 方案 ============ */
 
   const doExportLore = async () => {
@@ -876,24 +791,6 @@ export function Settings() {
     } catch {
       push('danger', '导出失败', '世界书备份未能生成。', false)
     }
-  }
-
-  const doRestoreLore = async () => {
-    if (confirmAct !== 'restore') { setConfirmAct('restore'); return }
-    setConfirmAct(null)
-    const picked = await readJsonFile()
-    const data = picked === null ? null : picked.json
-    if (!data || (data as { kind?: unknown }).kind !== 'zts-lore-backup') {
-      push('warn', '无法识别', '请选择此前导出的「世界书整库备份」。', false)
-      return
-    }
-    try {
-      await lore.restoreAll(data as lore.LoreBackupFile)
-      push('success', '已恢复世界书', '备份内容已覆盖世界书与启用标记。', false)
-    } catch (e) {
-      push('danger', '恢复失败', e instanceof Error ? e.message : String(e), false)
-    }
-    void refreshLoreInfo()
   }
 
   const doClearLore = async () => {
@@ -955,19 +852,6 @@ export function Settings() {
   const exportScheme = (s: Scheme) => {
     exportToJson(s, `${s.name}.json`)
     push('success', '已导出方案', `${s.name}（不含密钥）`, false)
-  }
-
-  const importScheme = async () => {
-    const picked = await readJsonFile()
-    const s = parseSchemeFile(picked === null ? null : picked.json)
-    if (!s) {
-      push('warn', '无法识别', '所选文件不是方案 JSON（需含名称与 main/sms 参数）。', false)
-      return
-    }
-    const next = [...schemes, s]
-    setSchemes(next)
-    storeSchemes(next)
-    push('success', '已导入方案', s.name, false)
   }
 
   const card = (ch: Channel) => {
@@ -1208,80 +1092,24 @@ export function Settings() {
               <span className="muted tiny" style={{ marginLeft: 'auto' }}>WORLD INFO / LOCAL</span>
             </div>
         <div className={css.form}>
-          <div className={css.note}>
-            <b>世界书与「方案」只落本终端，绝不包含密钥。</b><br />
-            世界书存有本终端从 canon 生成的种子书与导入／编辑的内容，可整库导出一份备份 JSON；
-            备份不含接口密钥（密钥在 api:main / api:sms，也不会被写进任何文件）。下方「整库备份」导入会覆盖当前世界书与启用标记。
-          </div>
-
-          {/* 导入簇：全部外部预设 / 方案 / 备份导入排列在同一区，显眼好找 */}
-          <div className={css.importBox}>
-            <div className={css.importHead}>
-              <b>数据导入 / IMPORT</b>
-              <span style={{ marginLeft: 'auto' }}>外部预设与备份读回本终端 · 密钥永不在文件里</span>
-            </div>
-
-            <div className={css.importRow}>
-              <div className={css.importInfo}>
-                <b>ST 世界书 JSON（追加导入）</b>
-                <span>多选外部 SillyTavern 世界书文件，追加为终端世界书；可到智库页启停与编辑。</span>
-              </div>
-              <div className={css.importAct}>
-                <button className="btn btn--amber" style={{ fontSize: 12, padding: '7px 14px' }} onClick={() => void doImportStLore()} disabled={importBusy}>
-                  <UploadSimple size={14} weight="bold" /> {importBusy ? '导入中…' : '导入 ST 世界书'}
-                </button>
-              </div>
-            </div>
-
-            <div className={css.importRow}>
-              <div className={css.importInfo}>
-                <b>ChatPreset · 预设映射为方案</b>
-                <span>读取 ST 预设的模型与温度，生成新方案并套用两通道（接口地址沿用当前值）。</span>
-              </div>
-              <div className={css.importAct}>
-                <button className="btn btn--ghost" style={{ fontSize: 12, padding: '7px 14px' }} onClick={() => void importChatPreset()}>
-                  <UploadSimple size={14} weight="bold" /> 导入 ChatPreset
-                </button>
-              </div>
-            </div>
-
-            <div className={css.importRow}>
-              <div className={css.importInfo}>
-                <b>方案 JSON（读回本终端）</b>
-                <span>导入此前导出的方案文件，加入下方「方案」列表，随时一键套用。</span>
-              </div>
-              <div className={css.importAct}>
-                <button className="btn btn--ghost" style={{ fontSize: 12, padding: '7px 14px' }} onClick={() => void importScheme()}>
-                  <UploadSimple size={14} weight="bold" /> 导入方案
-                </button>
-              </div>
-            </div>
-
-            <div className={css.importRow}>
-              <div className={css.importInfo}>
-                <b>整库备份 JSON（覆盖还原）</b>
-                <span>用此前导出的整库备份覆盖当前全部世界书与启用标记，不可撤销。</span>
-              </div>
-              <div className={css.importAct}>
-                <button
-                  className={`btn ${confirmAct === 'restore' ? `${css.danger} btn--ghost` : 'btn--ghost'}`}
-                  style={{ fontSize: 12, padding: '7px 14px' }}
-                  onClick={() => void doRestoreLore()}
-                >
-                  <UploadSimple size={14} weight="bold" /> {confirmAct === 'restore' ? '再按一次确认覆盖' : '导入备份覆盖'}
-                </button>
-              </div>
-            </div>
-
-            {confirmAct === 'restore' ? (
-              <div className={css.confirmNote}>导入会覆盖当前全部世界书与启用标记，不可撤销。</div>
-            ) : null}
+                    <div className={css.note}>
+            <b>世界书只落本终端，绝不包含密钥。</b><br />
+            内置种子书由本作设定逐条编译：人物、图鉴、势力、事件、作战、主角、文风、地点八类，合计 {loreInfo.entries >= 0 ? loreInfo.entries : '…'} 条。
+            外部世界书与预设不再读入本终端；内置条目可以逐条翻看、开关与编辑。整份进度仍可从下面「备份与恢复」换回。
           </div>
 
           <div className={css.dataLine}>
             <span className="chip">世界书 {loreInfo.books >= 0 ? loreInfo.books : '…'}</span>
-            <span className="chip">启用 {loreInfo.active >= 0 ? loreInfo.active : '…'}</span>
+            <span className="chip">启用 {loreInfo.active >= 0 ? loreInfo.active : '…'} 本</span>
+            <span className="chip">条目 {loreInfo.entries >= 0 ? loreInfo.entries : '…'}</span>
+            <span className="chip">启用条目 {loreInfo.activeEntries >= 0 ? loreInfo.activeEntries : '…'}</span>
             <span className={css.grow} />
+            <button className="btn btn--primary" style={{ fontSize: 12 }} onClick={() => setLoreOpen(true)}>
+              <Eye size={14} weight="bold" /> 浏览世界书条目
+            </button>
+          </div>
+
+          <div className={css.dataLine}>
             <button className="btn btn--ghost" style={{ fontSize: 12 }} onClick={() => void doExportLore()}>
               <DownloadSimple size={14} weight="bold" /> 导出备份
             </button>
@@ -1295,8 +1123,10 @@ export function Settings() {
           </div>
 
           {confirmAct === 'clear' ? (
-            <div className={css.confirmNote}>清空会删除全部世界书（含导入的），下次打开剧情推进会重建内置 canon 世界书。</div>
+            <div className={css.confirmNote}>清空会删除全部世界书；下次打开剧情推进会重建内置 canon 世界书。</div>
           ) : null}
+
+          <LoreManager open={loreOpen} onClose={() => { setLoreOpen(false); void refreshLoreInfo() }} />
 
           <div className={css.schemeBox}>
             <div className={css.schemeHead}>
@@ -1336,7 +1166,7 @@ export function Settings() {
                       {isOn ? <span className={css.onMark}>生效中</span> : null}
                       <div className={css.schemeMain}>
                         <b>{s.name}</b>
-                        {/* 内置的那两份随终端一起来；手动导入的没有这个标 */}
+                        {/* 内置的那两份随终端一起来；不设导入，也就没有「非内置」的来路 */}
                         {s.builtin ? <span className={css.builtinTag}>内置</span> : null}
                         <span className="muted tiny">
                           主线 {chip(s.main)} ｜ 短信 {chip(s.sms)} ｜ 启用世界书 {s.activeLoreIds.length}

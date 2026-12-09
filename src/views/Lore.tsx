@@ -7,12 +7,13 @@ import { DOSSIER } from '../data/dossiers'
 import { ROSTER_GROUPS } from '../data/roster'
 import { personOf } from '../data/castmeta'
 import { TIMELINE } from '../data/timeline'
+import { MAP_KIND_LABEL, MAP_LAYER_LABEL, MAP_NODES } from '../data/map'
 import { FoldAll, FoldHead, useFolds } from '../components/Fold'
 import { LoreManager } from './lorebook/LoreManager'
 
 import css from './Lore.module.css'
 
-type ThinkCat = '世界观' | '势力' | '概念' | '人物' | '事件'
+type ThinkCat = '世界观' | '势力' | '概念' | '人物' | '事件' | '地点'
 
 interface ThinkEntry {
   id: string
@@ -30,6 +31,7 @@ const CATS: { key: ThinkCat; label: string }[] = [
   { key: '概念', label: '概念 · 术语与法理' },
   { key: '人物', label: '人物 · 登场者档案' },
   { key: '事件', label: '事件 · 时间线与卷目' },
+  { key: '地点', label: '地点 · 场所与危险度' },
 ]
 
 /** 手册各节的折叠键（= 节的 id），给 FoldAll 用 */
@@ -103,10 +105,31 @@ function eventEntries(): ThinkEntry[] {
   })
 }
 
+/** 地点条目：与「地点」世界书同一批节点，只取上图的地点（整图归属的 frame 不列）。 */
+function placeEntries(): ThinkEntry[] {
+  return MAP_NODES.filter((n) => !n.frame).map((n) => {
+    const refs = [...(n.refs.events ?? []), ...(n.refs.codex ?? [])].filter(Boolean)
+    return {
+      id: 'place-' + n.id,
+      cat: '地点',
+      title: n.name,
+      sub: uniq([MAP_LAYER_LABEL[n.layer], MAP_KIND_LABEL[n.kind]]).join(' · '),
+      body: [
+        n.note.trim(),
+        '危险度：' + (n.threat == null ? '未标定' : n.threat + ' / 10'),
+        n.r == null ? '' : 'R 值：' + n.r.toFixed(3),
+      ].filter(Boolean).join('\n\n'),
+      tags: uniq([MAP_LAYER_LABEL[n.layer], MAP_KIND_LABEL[n.kind], ...refs]),
+      ref: refs.length ? '关联 · ' + refs.join('、') : undefined,
+    }
+  })
+}
+
 const CANON: ThinkEntry[] = LORE.map((l) => ({ ...l }))
 const PEOPLE = personEntries()
 const EVENTS = eventEntries()
-const ENTRIES: ThinkEntry[] = [...CANON, ...PEOPLE, ...EVENTS]
+const PLACES = placeEntries()
+const ENTRIES: ThinkEntry[] = [...CANON, ...PEOPLE, ...EVENTS, ...PLACES]
 const TOTAL = ENTRIES.length
 
 export function Lore() {
@@ -142,9 +165,9 @@ export function Lore() {
           <div className="vhead__kicker">DATA / THINK TANK</div>
           <h1>智库</h1>
           <div className="vhead__sub">
-            本页即世界书管理器：上方管理与编辑本终端的世界书（启用命中 / 浏览编辑 / 新建 / 删除 / 导入 / 导出）；
-            下方为只读总览，按世界观、势力、概念、人物、事件五类收录，共 {TOTAL} 条。
-            世界书里的 canon 词条与这里同源。
+            本页即世界书管理器：上方管理与编辑内置八类世界书（人物、图鉴、势力、事件、作战、主角、文风、地点），
+            可启用命中 / 浏览编辑 / 新建 / 删除 / 导出；世界书只在本终端内编译，不接收外部导入。
+            下方为只读总览，按世界观、势力、概念、人物、事件、地点六类收录，共 {TOTAL} 条。
           </div>
         </div>
         <div className="vhead__right">

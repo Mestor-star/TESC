@@ -965,11 +965,11 @@ try {
   await reloadFresh()
   await boot()
   await poll(`!!document.querySelector('[data-hub-portrait]')`, 20000, 'E dash')
-  // E1 播种幂等：A–D 已多次重载，canon 仍为 7 库、无重复累积（「登场者登记」已并入「角色档案」）
-  await poll(`${loreCountSrc()}.then(n=>n===7)`, 10000, 'E canon=7 (char/codex/lore/events/ops/operator/style)')
-  ok('E1 播种幂等：多轮重载后 canon 仍为 7 库', true)
+  // E1 播种幂等：A–D 已多次重载，canon 仍为 8 库、无重复累积（「登场者登记」已并入「角色档案」）
+  await poll(`${loreCountSrc()}.then(n=>n===8)`, 10000, 'E canon=8 (char/codex/lore/events/ops/operator/style/place)')
+  ok('E1 播种幂等：多轮重载后 canon 仍为 8 库', true)
   const canonChar = await loreBook('book-canon-char')
-  ok('E2 canon 主库齐备（角色/图鉴/世界/事件）', !!canonChar && (await loreBook('book-canon-codex')) !== null && (await loreBook('book-canon-lore')) !== null && (await loreBook('book-canon-events')) !== null)
+  ok('E2 canon 主库齐备（角色/图鉴/世界/事件/地点）', !!canonChar && (await loreBook('book-canon-codex')) !== null && (await loreBook('book-canon-lore')) !== null && (await loreBook('book-canon-events')) !== null && (await loreBook('book-canon-place')) !== null)
   ok('E2b 角色档案世界书已并入全员 26 词条', !!canonChar && canonChar.count === 26, 'count=' + (canonChar && canonChar.count))
   ok('E2c 旧「登场者登记」世界书已迁移移除', (await loreBook('book-canon-sidecast')) === null, '')
   // E2d 文风库：四条常驻词条（底色 / 句法 / 术语与称呼 / 私密场面）
@@ -1038,7 +1038,8 @@ try {
     mTone.len > 600 && mTone.items >= 30 && mTone.mai === false
     && mTone.you === 0 && mTone.me === 0 && mTone.bang === 0, JSON.stringify(mTone))
   await ev(clickTxt('浏览 / 编辑'))
-  await poll(`document.body.innerText.includes('选择或新增一个词条')`, 10000, 'E lore editor open')
+  // 打开编辑器即摊开第一条词条（openEditor 自动选中），右栏直接是表单，不再先摆空态
+  await poll(`document.body.innerText.includes('关键词（每行一个') && !document.body.innerText.includes('选择或新增一个词条')`, 10000, 'E lore editor open with first entry')
   await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent&&x.textContent.includes('新增词条'));if(!b)return false;b.click();return true})()`)
   await poll(`document.body.innerText.includes('关键词（每行一个') && document.body.innerText.includes('内容')`, 8000, 'E lore entry form')
   ok('E8 内嵌编辑器可用（新增词条表单字段齐备）', true)
@@ -1135,9 +1136,9 @@ try {
   ok('E22 外插用户库并清除种子标记', insUser === true, 'ins=' + insUser)
   await reloadFresh()
   await boot()
-  await poll(`${loreCountSrc()}.then(n=>n===8)`, 15000, 'E user book preserved (7 canon + 1 user)')
+  await poll(`${loreCountSrc()}.then(n=>n===9)`, 15000, 'E user book preserved (8 canon + 1 user)')
   const ub = await loreBook('user-book-test-1')
-  ok('E23 重播 canon 非破坏：7+用户1（无重复）', true)
+  ok('E23 重播 canon 非破坏：8+用户1（无重复）', true)
   ok('E24 用户自建库在重播后保留', !!ub && ub.name === 'E测试库' && ub.description === 'user-sentinel-7', JSON.stringify(ub))
   ok('E25 重播未吞并激活标记/主库', (await loreEntry('book-canon-char', '露娜')) !== null, '')
 
@@ -1148,13 +1149,21 @@ try {
   const setMount = await ev(`(()=>{const v=document.querySelector('.vpage');return {hasVpage:!!v}})()`)
   const setProbe = { hasVpage: setMount.hasVpage, len: setText.length,
     hasPanel: setText.includes('世界书数据管理'), hasHead: setText.includes('终端设置'),
-    hasFetch: setText.includes('拉取模型'), hasSt: setText.includes('导入 ST 世界书'),
-    hasPreset: setText.includes('导入 ChatPreset'),
+    hasFetch: setText.includes('拉取模型'),
     hasBudget: setText.includes('输出预算') && setText.includes('MAX TOKENS') }
   ok('F1 设置视图挂载无黑屏（世界书数据管理面板可见）', setProbe.hasVpage === true && setProbe.hasPanel === true && setProbe.hasHead === true && setProbe.len > 400, JSON.stringify(setProbe))
-  ok('F2 P3 增强就位：拉取模型 / 导入 ST 世界书 / 导入 ChatPreset', setProbe.hasFetch === true && setProbe.hasSt === true && setProbe.hasPreset === true, JSON.stringify(setProbe))
+  ok('F2 通道增强就位：拉取模型按钮在设置卡片里', setProbe.hasFetch === true, JSON.stringify(setProbe))
   ok('F2b P7 输出预算可配：设置卡片含 MAX TOKENS 输入', setProbe.hasBudget === true, JSON.stringify(setProbe))
   await settingsTab('set-lore') // F2g 要读方案行，那一组在「世界书与方案」里
+  await sleep(500)
+  const loreSet = await settingsText()
+  ok('F2c 世界书可逐条浏览，且不再有导入入口',
+    loreSet.includes('浏览世界书条目') && loreSet.includes('条目') &&
+    !loreSet.includes('导入 ST 世界书') && !loreSet.includes('导入 ChatPreset') && !loreSet.includes('导入备份覆盖'),
+    JSON.stringify({ browse: loreSet.includes('浏览世界书条目'), st: loreSet.includes('导入 ST 世界书'), preset: loreSet.includes('导入 ChatPreset') }))
+  // settingsText() 会逐组翻页、最后停在 set-log；读方案行前先切回「世界书与方案」
+  await settingsTab('set-lore')
+  await sleep(300)
   // 内置预设：随终端来，不必手动找 json 导入
   const bp = await ev(`(()=>{const l=JSON.parse(localStorage.getItem('zts-schemes:v1')||'[]');
     const b=l.filter(s=>s.builtin);const k=JSON.parse(localStorage.getItem('zts-builtin-presets:v1')||'null');

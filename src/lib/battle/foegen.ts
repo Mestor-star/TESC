@@ -117,6 +117,19 @@ export function targetBossOf(t: FoeTarget): NamedBoss | undefined {
 export function packBossOf(t: FoeTarget, i: number): NamedBoss | undefined {
   const g: GenFoe | undefined = t.pack?.[i]
   if (!g) return undefined
+  if (i === 0 && g.canonId) {
+    const base = namedBossOf(g.canonId)
+    if (base) {
+      return {
+        ...base,
+        name: g.name || base.name,
+        trait: g.trait || base.trait,
+        ...(g.look ? { look: g.look } : {}),
+        ...(g.weak ? { weak: g.weak } : {}),
+        anonymous: false,
+      }
+    }
+  }
   const tier = i === 0 ? 'boss' : 'elite'
   const pf = 1 + Math.max(0, Math.min(1, t.progress ?? 0.5)) * TUNING.enemyProgressGain
   const base = enemyAxesAt(t.stage, { progressMul: pf })

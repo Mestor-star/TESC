@@ -3,17 +3,17 @@
    ------------------------------------------------------------
    形态一  modal（缺省）  ：浮层式，由 剧情推进/智库 的按钮打开；
    形态二  embedded      ：作为智库页正文直接内嵌（整页自持管理）。
-   功能共用：启用开关 / 浏览编辑 / 新建 / 删除 / 导入 / 导出，
+   功能共用：启用开关 / 浏览编辑 / 新建 / 删除 / 导出，
    编辑：关键词（每行一）/ 内容 / 注记 / 顺序 / 常驻。
+   不设导入入口：外部世界书、预设与备份都不再读进本终端。
    中性词表、无 emoji、行内二次确认。
    ============================================================ */
 
 import { useCallback, useEffect, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { ArrowLeft, Check, Download, Eye, EyeSlash, Plus, Trash, Upload, X } from '@phosphor-icons/react'
+import { ArrowLeft, Check, Download, Eye, EyeSlash, Plus, Trash, X } from '@phosphor-icons/react'
 
-import type { Lorebook, LorebookEntry, SillyTavernLorebookExport } from '../../lib/tavernlike/types'
-import type { MultiImportInput } from '../../lib/tavernlike/importer'
+import type { Lorebook, LorebookEntry } from '../../lib/tavernlike/types'
 import { exportToJson } from '../../lib/tavernlike/importer'
 import { createDefaultLorebook, createDefaultEntry, updateEntry, removeEntry, clampNumber } from '../../lib/tavernlike/editor-utils'
 import * as store from '../../lib/lorestore'
@@ -30,29 +30,6 @@ interface LoreManagerProps {
   onClose?: () => void
 }
 
-/** 读取本地 .json 文件（可多选）为待导入对象；JSON 解析失败标 null */
-function pickLorebookFiles(multiple: boolean): Promise<Array<{ fileName: string; json: unknown }>> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = '.json,application/json'
-    input.multiple = multiple
-    input.onchange = async () => {
-      const files = Array.from(input.files ?? [])
-      const out: Array<{ fileName: string; json: unknown }> = []
-      for (const f of files) {
-        try {
-          out.push({ fileName: f.name, json: JSON.parse(await f.text()) as unknown })
-        } catch {
-          out.push({ fileName: f.name, json: null })
-        }
-      }
-      resolve(out)
-    }
-    input.click()
-  })
-}
-
 function splitKeys(s: string): string[] {
   return s
     .split(/[\n,，]+/)
@@ -64,7 +41,6 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
   const { push } = useTerminal()
   const [books, setBooks] = useState<Lorebook[]>([])
   const [active, setActive] = useState<string[]>([])
-  const [busy, setBusy] = useState(false)
   /** 编辑目标：null=列表视图 */
   const [editBook, setEditBook] = useState<Lorebook | null>(null)
   const [editSel, setEditSel] = useState<string | null>(null)
@@ -113,27 +89,6 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
     void refresh()
   }
 
-  /* —— 导入（多文件） —— */
-  const doImport = async () => {
-    if (busy) return
-    const picked = await pickLorebookFiles(true)
-    if (!picked.length) return
-    const inputs: MultiImportInput[] = picked.map((p) => ({ fileName: p.fileName, json: p.json as SillyTavernLorebookExport }))
-    setBusy(true)
-    try {
-      const results = await store.importStLorebookMulti(inputs)
-      const ok = results.filter((r) => r.book)
-      const bad = results.filter((r) => r.error)
-      if (ok.length) push('success', '导入世界书', ok.map((r) => r.book?.name ?? '').filter(Boolean).join(' · '), false)
-      if (bad.length) push('warn', '部分文件未识别', bad.map((r) => r.fileName).join('、'), false)
-    } catch {
-      push('danger', '导入失败', '读取文件时出错。', false)
-    } finally {
-      setBusy(false)
-      void refresh()
-    }
-  }
-
   /* —— 导出单个库 —— */
   const doExport = (b: Lorebook) => {
     try {
@@ -179,7 +134,8 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
   /* —— 进入 / 退出编辑 —— */
   const openEditor = (b: Lorebook) => {
     setEditBook(b)
-    setEditSel(null)
+    /* 先把第一条摊开：点「浏览」就是来看内容的，空着右栏等于还要再点一次 */
+    setEditSel(b.entries[0]?.id ?? null)
   }
   const exitEditor = () => {
     setEditBook(null)
@@ -234,9 +190,6 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
 
   const listHeadActs = (closeBtn: boolean) => (
     <div className={css.headActs}>
-      <button className="btn btn--ghost" style={{ fontSize: 12 }} onClick={() => void doImport()} disabled={busy}>
-        <Upload size={13} weight="bold" /> 导入
-      </button>
       <button className="btn btn--ghost" style={{ fontSize: 12 }} onClick={() => setCreating(true)}>
         <Plus size={13} weight="bold" /> 新建
       </button>
@@ -284,12 +237,12 @@ export function LoreManager({ embedded = false, open = true, onClose }: LoreMana
 
         <div className={css.body}>
           <div className={css.listHint}>
-            <span className="muted tiny">命中规则：某条词条的关键词出现在操作员/剧情叙述或短信里即注入。内置 4 本世界书由 canon 数据生成，内容只读建议；可按需停用或删除。</span>
+            <span className="muted tiny">命中规则：某条词条的关键词出现在操作员/剧情叙述或短信里即注入。内置 8 本世界书由本作设定逐条编译；可逐条开关、改写或停用，不再接收外部导入。</span>
           </div>
           {books.length === 0 ? (
             <div className={css.empty}>
               <b>还没有世界书</b>
-              <span>点「新建」从零建一本，或用「导入」读入外部世界书 JSON。</span>
+              <span>点「新建」从零建一本；外部世界书不再读入本终端。</span>
             </div>
           ) : (
             <div className={css.list}>

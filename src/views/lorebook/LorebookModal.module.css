@@ -304,8 +304,22 @@
 .ck { cursor: var(--cursor-point); }
 
 @media (max-width: 820px) {
-  .editBody { grid-template-columns: 1fr; }
+  .editBody { grid-template-columns: 1fr; grid-template-rows: 220px minmax(0, 1fr); }
   .entryList { max-height: 220px; border-right: none; border-bottom: 1px solid var(--line); }
+}
+
+/* 手机档：列表行不再和「词条数 / 三个按钮」挤成一条；
+   编辑视图左列收在上方，右栏自己滚，标题与保存键不换行。 */
+@media (max-width: 640px) {
+  .mask { padding: 10px; }
+  .panel { max-height: 94vh; }
+  .head { flex-wrap: wrap; }
+  .headActs { margin-left: 0; width: 100%; justify-content: flex-end; }
+  .headActs button { white-space: nowrap; }
+  .row { flex-wrap: wrap; gap: 8px; }
+  .rowMain { flex: 1 1 calc(100% - 74px); }
+  .count { order: 4; margin-left: auto; }
+  .rowActs { order: 5; width: 100%; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 6px; }
 }
 
 /* 手机档 · 粗指针：词条那一行（桌面 28px）抬到 44 —— 整行可点，别只点得中字。

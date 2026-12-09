@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, Key } from 'react'
-import { ArrowRight, ArrowUUpLeft, CaretRight, Check, Eraser, FloppyDisk, MagicWand, SlidersHorizontal, Sword, UploadSimple } from '@phosphor-icons/react'
+import { ArrowRight, ArrowUUpLeft, CaretRight, Check, Eraser, FloppyDisk, MagicWand, SlidersHorizontal, Sword } from '@phosphor-icons/react'
 
 import { useTerminal } from '../terminal/Terminal'
 import { TIMELINE } from '../data/timeline'
@@ -36,7 +36,7 @@ import { battleStoryBrief, narrateStorylog } from '../lib/battle/storylog'
 import type { BattleFacts, PlotReply, VoiceDirective } from '../lib/plot'
 import { appendVoices } from '../lib/voices'
 import { loadActiveBooks } from '../lib/lorestore'
-import { applySchemePersisted, capturePersisted, importChatPresetFile, listSchemes, patchScheme, readJsonFile, storeSchemes } from '../lib/schemes'
+import { applySchemePersisted, capturePersisted, listSchemes, patchScheme, storeSchemes } from '../lib/schemes'
 import { ensureBriefs } from '../data/briefs'
 import type { Scheme } from '../lib/schemes'
 import PresetManager from './PresetManager'
@@ -1998,7 +1998,7 @@ export function Plot() {
         ? `在线推演 · ${cfgMain?.model ?? '—'}`
         : '主线通道未配置'
 
-  /* —— 内嵌预设条：套用/另存/导入「方案」（不含密钥，存于本机 zts-schemes:v1） —— */
+  /* —— 内嵌预设条：套用/另存「方案」（不含密钥，存于本机 zts-schemes:v1；不设导入） —— */
 
   /** 同步方案下拉的数据源（打开时重读一次，兼容在设置页刚新增/删除的情形） */
   const refreshSchemes = () => {
@@ -2053,29 +2053,6 @@ export function Plot() {
       push('success', '已存为方案', `${n}（不含接口密钥）`, false)
     } catch (e) {
       push('danger', '保存失败', e instanceof Error ? e.message : String(e), false)
-    }
-  }
-
-  /** 导入外部 ST ChatPreset：解析并整体落地（加入本机方案 + 套用），顺带刷新本页主线配置 */
-  const importPresetFile = async () => {
-    const picked = await readJsonFile()
-    if (picked === null) {
-      push('warn', '未能读取文件', '所选文件不是可解析的 JSON。', false)
-      return
-    }
-    try {
-      const r = await importChatPresetFile(picked.json, picked.name)
-      if (!r.ok) {
-        push('warn', '无法识别为 ChatPreset', r.warn, false)
-        return
-      }
-      const next = [...schemes.filter((x) => x.id !== r.scheme.id), r.scheme]
-      setSchemes(next)
-      storeSchemes(next)
-      if (r.cfg && cfgMain !== undefined) setCfgMain(r.cfg.main)
-      push('success', '已导入并应用 ChatPreset', `${r.scheme.name}${r.model ? ` · ${r.model}` : ''}${r.note ? `（${r.note}）` : ''}`, false)
-    } catch (e) {
-      push('danger', '导入失败', e instanceof Error ? e.message : String(e), false)
     }
   }
 
@@ -2558,7 +2535,7 @@ export function Plot() {
         </div>
       </div>
 
-      {/* 内嵌预设条：套用/另存/导入方案（不含密钥；随时可在「设置」里做更细的方案管理） */}
+      {/* 内嵌预设条：套用/另存方案（不含密钥；随时可在「设置」里做更细的方案管理） */}
       <div className={css.presetBar}>
         <span className={`tiny muted ${css.presetKicker}`}>方案 · PRESET</span>
         {/* 显示的就是**正在生效**的那一份（而不是空占位）：这一格平常看着像
@@ -2601,14 +2578,6 @@ export function Plot() {
           title="把当前主线/短信参数存成命名方案（密钥不进方案）"
         >
           <FloppyDisk size={13} weight="bold" /> 存
-        </button>
-        <button
-          className="btn btn--ghost"
-          style={{ fontSize: 12, padding: '6px 11px', flex: '0 0 auto' }}
-          onClick={() => void importPresetFile()}
-          title="导入外部 SillyTavern ChatPreset 为方案并套用"
-        >
-          <UploadSimple size={13} weight="bold" /> 导入预设
         </button>
         <button
           className="btn btn--ghost"

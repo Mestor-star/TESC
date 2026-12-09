@@ -1361,6 +1361,8 @@ export interface GenFoe {
   look?: string
   /** 破法或短板（先打哪里、怕什么；一行） */
   weak?: string
+  /** 若这一位是档案里的具名首领，写档案 id：packBossOf 会直接取档案的数值与技能 */
+  canonId?: string
   /** 生成来源（模型 / 作战系统后备） */
   origin: string
   /** 血量偏置（0.85~1.2），最终还要乘档位与时期 */
